@@ -19,7 +19,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.Gson
-import io.github.xlopec.tea.data.RandomUUID
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
 import io.github.xlopec.tea.time.travel.gson.GsonNotifyComponentAttached
@@ -38,16 +37,14 @@ import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
 import io.ktor.server.application.*
+import io.ktor.server.cio.*
 import io.ktor.server.engine.*
-import io.ktor.server.netty.*
-import io.ktor.server.plugins.callloging.*
+import io.ktor.server.plugins.calllogging.*
 import io.ktor.server.plugins.conditionalheaders.*
 import io.ktor.server.request.*
 import io.ktor.server.routing.*
 import io.ktor.server.websocket.*
 import io.ktor.websocket.*
-import java.time.Duration
-import java.time.LocalDateTime.now
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,30 +53,38 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.event.Level
+import java.time.LocalDateTime.now
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
-class NettyServer(
+class KtorServer(
     override val address: ServerAddress,
     private val events: MutableSharedFlow<Message>,
     private val calls: MutableSharedFlow<RemoteCall> = MutableSharedFlow(),
     private val gson: Gson = Gson {}
-) : ApplicationEngine by NettyAppEngine(address, events, calls, gson), Server {
+) : Server {
+
+    private val server = ServerEngine(address, events, calls, gson)
+
+    fun start() {
+        server.start()
+    }
 
     override suspend operator fun invoke(
         component: ComponentId,
         message: GsonClientMessage
-    ) = calls.emit(RemoteCall(RandomUUID(), component, message))
+    ) = calls.emit(RemoteCall(Uuid.random(), component, message))
 
     override suspend fun stop() =
         withContext(IO) {
-            stop(1, 1)
+            server.stop(1, 1)
         }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false
 
-        other as NettyServer
+        other as KtorServer
 
         if (address != other.address) return false
 
@@ -91,14 +96,14 @@ class NettyServer(
     }
 }
 
-private fun NettyAppEngine(
+private fun ServerEngine(
     address: ServerAddress,
     events: MutableSharedFlow<Message>,
     calls: MutableSharedFlow<RemoteCall>,
     gson: Gson
-): NettyApplicationEngine =
+): EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration> =
     embeddedServer(
-        Netty,
+        CIO,
         host = address.host.value,
         port = address.port.value
     ) {
@@ -108,12 +113,11 @@ private fun NettyAppEngine(
             filter { call -> call.request.path().startsWith("/") }
         }
 
-        install(Routing)
         install(ConditionalHeaders)
 
-        install(WebSockets.Plugin) {
-            pingPeriod = Duration.ofSeconds(10)
-            timeout = Duration.ofSeconds(5)
+        install(WebSockets) {
+            pingPeriod = 10.seconds
+            timeout = 5.seconds
         }
 
         routing {

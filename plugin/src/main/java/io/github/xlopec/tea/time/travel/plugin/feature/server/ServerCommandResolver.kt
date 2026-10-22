@@ -1,7 +1,7 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import arrow.core.Either
-import io.github.xlopec.tea.core.ResolveCtx
+import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.effects
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStarted
@@ -14,14 +14,15 @@ import io.github.xlopec.tea.time.travel.plugin.integration.NetworkException
 import io.github.xlopec.tea.time.travel.plugin.integration.ServerCommand
 import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ApplyState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withContext
 
-fun interface ServerCommandResolver {
+interface ServerCommandResolver {
+    context(_: Sink<Message>, _: CoroutineScope)
     fun resolveServerCommand(
         command: ServerCommand,
-        ctx: ResolveCtx<Message>,
     )
 }
 
@@ -33,11 +34,11 @@ private class ServerCommandResolverImpl(
     private val events: MutableSharedFlow<Message>,
 ) : ServerCommandResolver {
 
+    context(_: Sink<Message>, _: CoroutineScope)
     override fun resolveServerCommand(
         command: ServerCommand,
-        ctx: ResolveCtx<Message>,
     ) {
-        ctx.effects {
+        effects {
             when (command) {
                 is DoStartServer -> command.start()
                 is DoStopServer -> command.stop()
@@ -58,7 +59,7 @@ private class ServerCommandResolverImpl(
     private suspend fun DoStartServer.start() =
         Either.catch {
             withContext(Dispatchers.IO) {
-                val newServer = NettyServer(address, events)
+                val newServer = KtorServer(address, events)
                 newServer.start()
                 newServer
             }

@@ -18,12 +18,13 @@
 
 package io.github.xlopec.tea.time.travel.plugin.integration
 
-import io.github.xlopec.tea.core.ResolveCtx
+import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.Snapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.NotificationResolver
 import io.github.xlopec.tea.time.travel.plugin.feature.server.ServerCommandResolver
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.StorageResolver
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import kotlinx.coroutines.CoroutineScope
 
 fun <Env> AppResolver(): AppResolver<Env> where Env : ServerCommandResolver,
                                                 Env : StorageResolver,
@@ -32,15 +33,15 @@ fun <Env> AppResolver(): AppResolver<Env> where Env : ServerCommandResolver,
 private class AppResolverImpl<Env> :
     AppResolver<Env> where Env : ServerCommandResolver, Env : StorageResolver, Env : NotificationResolver {
 
+    context(_: Sink<Message>, _: CoroutineScope)
     override fun Env.resolve(
         snapshot: Snapshot<Message, State, Command>,
-        ctx: ResolveCtx<Message>,
     ) {
         snapshot.commands.forEach { command ->
             when (command) {
                 is NotifyCommand -> resolve(command)
-                is ServerCommand -> resolveServerCommand(command, ctx)
-                is StoreCommand -> resolveStoreCommand(command, ctx)
+                is ServerCommand -> resolveServerCommand(command)
+                is StoreCommand -> resolveStoreCommand(command)
             }
         }
     }

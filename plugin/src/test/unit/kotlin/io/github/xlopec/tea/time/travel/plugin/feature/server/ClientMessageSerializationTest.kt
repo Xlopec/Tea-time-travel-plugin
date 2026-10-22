@@ -17,7 +17,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.JsonElement
-import io.github.xlopec.tea.data.RandomUUID
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.data.Avatar
 import io.github.xlopec.tea.time.travel.plugin.data.Id
@@ -33,12 +32,12 @@ import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ClientMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
-import java.io.File
-import java.io.FileReader
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
+import java.io.File
+import java.io.FileReader
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
@@ -78,7 +77,7 @@ internal class ClientMessageSerializationTest {
 
         val expectedMessageTree = toJsonTree(
             NotifyClient(
-                RandomUUID(),
+                Uuid.random(),
                 ComponentId("test"),
                 ApplyMessage(toJsonTree(user))
             )

@@ -1,7 +1,6 @@
 package io.github.xlopec.tea.time.travel.plugin.util
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MouseClickScope
 import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -9,6 +8,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToDown
@@ -23,7 +23,7 @@ import kotlinx.coroutines.coroutineScope
 
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.clickable(
-    onClick: MouseClickScope.(downOffset: DpOffset, upOffset: DpOffset) -> Unit
+    onClick: PointerButtons.(downOffset: DpOffset, upOffset: DpOffset) -> Unit
 ) = composed {
     val density = LocalDensity.current
     val onClickState = rememberUpdatedState(onClick)
@@ -32,7 +32,7 @@ internal fun Modifier.clickable(
         detectTapWithContext { down, up ->
             with(density) {
                 onClickState.value(
-                    MouseClickScope(down.buttons, down.keyboardModifiers),
+                    down.buttons,
                     DpOffset(up.changes.last().position),
                     DpOffset(down.changes.last().position)
                 )
@@ -97,4 +97,5 @@ private suspend fun AwaitPointerEventScope.waitForFirstInboundUpOrCancellation()
     }
 }
 
-context(Density) private fun DpOffset(offset: Offset): DpOffset = DpOffset(offset.x.toDp(), offset.y.toDp())
+context(density: Density)
+private fun DpOffset(offset: Offset): DpOffset = with(density) { DpOffset(offset.x.toDp(), offset.y.toDp()) }

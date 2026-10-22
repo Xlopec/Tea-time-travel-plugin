@@ -373,7 +373,7 @@ private fun LeafNode(
                 .clickable { _, upOffset ->
                     state.value = node
 
-                    if (buttons.isSecondaryPressed) {
+                    if (isSecondaryPressed) {
                         showPopup.value = true
                     }
                 },
@@ -412,9 +412,9 @@ private fun ExpandableNode(
             .clickable { _, upOffset ->
                 state.value = node
 
-                if (buttons.isPrimaryPressed) {
+                if (isPrimaryPressed) {
                     expandedState.value = !expandedState.value
-                } else if (buttons.isSecondaryPressed) {
+                } else if (isSecondaryPressed) {
                     showPopup.value = true
                 }
             },
@@ -458,7 +458,7 @@ private fun TreeRow(
 @Composable
 private fun Modifier.selected(
     isSelected: Boolean,
-) = background(if (isSelected) JewelTheme.treeStyle.colors.elementBackgroundSelected else Color.Unspecified)
+) = background(if (isSelected) JewelTheme.treeStyle.colors.backgroundSelected else Color.Unspecified)
 
 private fun Modifier.indentLevel(
     level: Int,

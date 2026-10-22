@@ -2,7 +2,6 @@ import java.io.File
 import org.gradle.api.file.Directory
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.testing.Test
-import org.gradle.api.tasks.testing.TestReport
 
 fun Test.configureOutputLocation(
     htmlDestinationDir: Provider<out Directory>,
@@ -18,13 +17,6 @@ fun Test.configureOutputLocation(
         html.outputLocation.set(htmlDestinationDir)
         junitXml.outputLocation.set(xmlDestinationDir)
     }
-}
-
-fun TestReport.configureOutputLocation(
-    destinationDir: Provider<out Directory>,
-) {
-    description = "$description Also copies test reports to $destinationDir"
-    destinationDirectory.set(destinationDir)
 }
 
 internal fun File.commonParentDir(

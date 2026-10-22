@@ -22,54 +22,33 @@
  * SOFTWARE.
  */
 
-import org.jetbrains.compose.ExperimentalComposeLibrary
-import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
-    `maven-publish`
-    `java-library`
-    kotlin("jvm")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.compose.compiler)
     id("org.jetbrains.intellij.platform")
-    id("org.jetbrains.compose")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val supportedVersions = listOf(
-    IDEVersion(Product.IC, 2024, 3),
-    IDEVersion(Product.IC, 2024, 2),
-    IDEVersion(Product.IC, 2024, 1),
-)
-
-tasks.withType<JavaCompile>().configureEach {
-    targetCompatibility = "17"
-    sourceCompatibility = "17"
-}
-
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
-}
-
-val copyArtifacts by tasks.registering(Copy::class) {
-    from(libsDir, distributionsDir)
-    into(artifactsDir)
-
-    mustRunAfter("publishPlugin")
-
-    group = "release"
-    description = "Copies artifacts to the 'artifacts' from project's 'libs' dir for CI"
-}
-
-val allTests by tasks.creating(Task::class) {
-    dependsOn("test")
-}
+// The oldest supported IDE, the plugin is compiled against it. When bumping, also update compose and jewel versions
+// in libs.versions.toml so that they match the ones bundled with the IDE
+val platformVersion = "2025.3.6.1"
+val platformSinceBuild = "253"
 
 kotlin {
-    compilerOptions {
-        optIn.addAll(DefaultOptIns)
+    jvmToolchain(21)
 
-        freeCompilerArgs.addAll("-Xcontext-receivers")
+    compilerOptions {
+        // must not exceed the Kotlin stdlib version bundled with the oldest supported IDE
+        apiVersion = KotlinVersion.KOTLIN_2_2
+        optIn.addAll(
+            "kotlin.RequiresOptIn",
+            "kotlin.ExperimentalStdlibApi",
+            "kotlin.contracts.ExperimentalContracts",
+            "kotlin.uuid.ExperimentalUuidApi",
+            "io.github.xlopec.tea.core.ExperimentalTeaApi",
+        )
 
         if (project.findProperty("enableComposeCompilerLogs").toString().toBoolean()) {
             freeCompilerArgs.addAll(
@@ -83,7 +62,6 @@ kotlin {
 }
 
 sourceSets {
-
     main {
         resources {
             srcDir("resources")
@@ -91,110 +69,93 @@ sourceSets {
     }
 
     test {
-        java {
+        kotlin {
             setSrcDirs(listOf("src/test/integration/kotlin", "src/test/unit/kotlin"))
         }
     }
+}
+
+tasks.register<Copy>("copyArtifacts") {
+    from(libsDir, distributionsDir)
+    into(artifactsDir)
+
+    mustRunAfter("publishPlugin")
+
+    group = "release"
+    description = "Copies artifacts to the 'artifacts' from project's 'libs' dir for CI"
 }
 
 intellijPlatform {
     pluginConfiguration {
         id = "com.github.Xlopec.elm.time.travel"
         name = "Time Travel Debugger"
+        version = libraryVersion.toVersionName()
         vendor {
             name = "Maksym Oliinyk"
             email = "maksimolejn720@gmail.com"
         }
-        version.set(libraryVersion.toVersionName())
         ideaVersion {
-            sinceBuild.set(supportedVersions.oldest().buildNumber)
+            sinceBuild = platformSinceBuild
+            untilBuild = provider { null }
         }
     }
 
     publishing {
-        token.set(ciVariable("PUBLISH_PLUGIN_TOKEN"))
-        channels.set(pluginReleaseChannels)
+        token = ciVariable("PUBLISH_PLUGIN_TOKEN")
+        channels = pluginReleaseChannels
     }
 
     pluginVerification {
         ides {
-            ide(type = IntelliJPlatformType.IntellijIdeaCommunity, supportedVersions.latest().versionName)
-            ide(type = IntelliJPlatformType.IntellijIdeaCommunity, supportedVersions.oldest().versionName)
+            recommended()
         }
     }
 }
 
 dependencies {
     intellijPlatform {
-        pluginVerifier()
         val idePath = getenvSafe("IJ_PATH") ?: findProperty("ijPath")?.toString()
 
         if (isCiEnv || idePath == null) {
-            val ideVersion = supportedVersions.latest().versionName
-            logger.info("IDE of version $ideVersion will be used")
-            intellijIdeaCommunity(ideVersion)
+            intellijIdea(platformVersion)
         } else {
-            logger.info("Local IDE distribution will be used located at $idePath")
             local(idePath)
         }
 
-        instrumentationTools()
         bundledPlugin("com.intellij.java")
+        composeUI()
+        pluginVerifier()
+        testFramework(TestFrameworkType.Platform)
     }
 
-    implementation(libs.tea.core) {
-        exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core")
-    }
+    implementation(libs.tea.core)
     implementation(libs.tea.time.travel.protocol)
     implementation(libs.tea.time.travel.adapter.gson)
-    implementation(libs.tea.data)
-    implementation(libs.kotlinx.datetime)
-
-    implementation(libs.stdlib)
-    implementation(libs.stdlib.reflect)
     implementation(libs.arrow.core)
-
-    implementation(libs.jewel.ide.bridge)
-
-    // FIXME this is a temporary workaround
-    implementation(compose.desktop.macos_arm64) {
-        exclude(group = "org.jetbrains.compose.material")
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-    implementation(compose.desktop.macos_x64) {
-        exclude(group = "org.jetbrains.compose.material")
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-    implementation(compose.desktop.linux_x64) {
-        exclude(group = "org.jetbrains.compose.material")
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-    implementation(compose.desktop.linux_arm64) {
-        exclude(group = "org.jetbrains.compose.material")
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-    implementation(compose.desktop.windows_x64) {
-        exclude(group = "org.jetbrains.compose.material")
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-
-    @OptIn(ExperimentalComposeLibrary::class)
-    implementation(compose.desktop.components.splitPane) {
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-
-    implementation(libs.logging)
-
-    implementation(libs.bundles.ktor.server) {
-        exclude(group = "org.jetbrains.kotlinx")
-    }
-
     implementation(libs.collections.immutable)
+    implementation(libs.bundles.ktor.server)
 
-    testImplementation(libs.jewel.ui.standalone)
-    testImplementation(compose.desktop.uiTestJUnit4)
-    testImplementation(libs.ktor.server.tests)
-    testImplementation(libs.coroutines.test)
+    testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
-   // testImplementation(project(":tea-test"))
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.jewel.int.ui.standalone)
+    testImplementation(libs.compose.ui.test)
+}
+
+// these libraries are provided by the IDE, bundling another copy breaks the plugin at runtime
+configurations.named { it in setOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath") }.configureEach {
+    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core")
+    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core-jvm")
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+    exclude(group = "org.slf4j", module = "slf4j-api")
+}
+
+// other coroutines modules, e.g. kotlinx-coroutines-test, must be binary compatible with the IDE's coroutines
+configurations.named { it == "testRuntimeClasspath" || it == "testCompileClasspath" }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlinx" && requested.name.startsWith("kotlinx-coroutines")) {
+            useVersion(libs.versions.coroutines.get())
+        }
+    }
 }

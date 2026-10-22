@@ -84,7 +84,7 @@ import kotlin.time.Duration.Companion.seconds
 
 internal val LocalPlatform = staticCompositionLocalOf<Platform> { error("No platform implementation provided") }
 
-context (Logger, Project)
+context(logger: Logger, project: Project)
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun PluginSwingAdapter(
     component: (Flow<Message>) -> Flow<State>,
@@ -94,7 +94,7 @@ internal fun PluginSwingAdapter(
         background = null
         setContent {
             PluginTheme {
-                val platform = remember { Platform(this@Project, this@Logger) }
+                val platform = remember { Platform(project, logger) }
                 Plugin(platform, component)
             }
         }
@@ -215,7 +215,8 @@ private fun ComponentsView(
     Component(state, debugger.componentOrThrow(debugger.selectedComponent), handler)
 }
 
-context (Logger) private fun handleFatalException(
+context(logger: Logger)
+private fun handleFatalException(
     component: (Flow<Message>) -> Flow<State>,
     th: Throwable,
 ) {
@@ -227,7 +228,7 @@ context (Logger) private fun handleFatalException(
             ?.let { AttachmentFactory.createAttachment(it) }
 
         if (attachment == null) {
-            error(
+            logger.error(
                 """
                 Fatal error occurred inside Tea Time Travel plugin, no plugin state dump available.
                 Please, fill a bug for this issue - $GithubIssuesLink with attached logs, stack traces, etc.
@@ -235,7 +236,7 @@ context (Logger) private fun handleFatalException(
                 th
             )
         } else {
-            error(
+            logger.error(
                 """
                 Fatal error occurred inside Tea Time Travel plugin.
                 Please, fill a bug for this issue - $GithubIssuesLink with attached logs, stack traces, etc.

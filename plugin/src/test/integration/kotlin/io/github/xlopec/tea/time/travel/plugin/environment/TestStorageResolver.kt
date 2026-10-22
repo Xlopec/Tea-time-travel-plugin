@@ -1,7 +1,7 @@
 package io.github.xlopec.tea.time.travel.plugin.environment
 
 import androidx.compose.ui.test.IdlingResource
-import io.github.xlopec.tea.core.ResolveCtx
+import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.effect
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestUserValue
@@ -13,15 +13,16 @@ import io.github.xlopec.tea.time.travel.plugin.feature.storage.StorageResolver
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.StoreCommand
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
+import kotlinx.coroutines.CoroutineScope
 import java.io.File
 
 interface TestStorageResolver : StorageResolver, IdlingResource
 class SimpleTestStorageResolver : TestStorageResolver {
+    context(_: Sink<Message>, _: CoroutineScope)
     override fun resolveStoreCommand(
         command: StoreCommand,
-        ctx: ResolveCtx<Message>,
     ) {
-        ctx.effect {
+        effect {
             when (command) {
                 is DoExportSessions -> null
                 is DoImportSession -> ComponentImportSuccess(

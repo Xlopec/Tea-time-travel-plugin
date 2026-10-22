@@ -24,8 +24,6 @@
 
 @file:Suppress("FunctionName")
 
-import java.net.URI
-
 /*
 * MIT License
 *
@@ -187,11 +185,6 @@ fun Version.toVersionName(): String =
         is Stable -> mainVersion.versionName
     }
 
-fun Version.toOssrhDeploymentUri(): URI =
-    when (this) {
-        is Snapshot -> URI("https://s01.oss.sonatype.org/content/repositories/snapshots/")
-        is Alpha, is Stable, is ReleaseCandidate -> URI("https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/")
-    }
 
 val MajorMinorPatch.versionName
     get() = "$major.$minor.$patch"

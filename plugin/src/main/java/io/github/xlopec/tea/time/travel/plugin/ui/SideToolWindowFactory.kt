@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import org.jetbrains.jewel.foundation.enableNewSwingCompositing
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
@@ -50,8 +49,6 @@ class SideToolWindowFactory : ToolWindowFactory, DumbAware {
         val events = MutableSharedFlow<Message>()
         val environment = Environment(project.properties, project, events)
         val component = PluginComponent(environment, AppInitializer(project.properties))
-
-        enableNewSwingCompositing()
 
         with(PluginLogger) {
             with(project) {
@@ -99,7 +96,8 @@ private val Project.settingsMessages: Flow<UpdateDebugSettings>
         awaitClose { connection.disconnect() }
     }
 
-context (Logger, Project) private fun ToolWindowContent(
+context(_: Logger, _: Project)
+private fun ToolWindowContent(
     component: Component<Message, State, Command>,
 ): Content = ContentFactory.getInstance()
     .createContent(PluginSwingAdapter(component.toStatesComponent()), null, false)
