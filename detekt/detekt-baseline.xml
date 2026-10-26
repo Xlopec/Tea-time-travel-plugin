@@ -533,7 +533,6 @@
     <ID>UndocumentedPublicFunction:AppResolverImpl.kt:fun &lt;Env> AppResolver: AppResolver&lt;Env></ID>
     <ID>UndocumentedPublicFunction:AppUpdater.kt:AppUpdater$fun update: Update&lt;State, Command></ID>
     <ID>UndocumentedPublicFunction:AppUpdaterImpl.kt:fun AppUpdater: AppUpdater</ID>
-    <ID>UndocumentedPublicFunction:ChooserUtils.kt:suspend fun Project.chooseFile</ID>
     <ID>UndocumentedPublicFunction:CollectionExtensions.kt:DiffCallback$fun areContentsTheSame: Boolean</ID>
     <ID>UndocumentedPublicFunction:CollectionExtensions.kt:DiffCallback$fun areItemsTheSame: Boolean</ID>
     <ID>UndocumentedPublicFunction:CollectionExtensions.kt:UpdateCallback$fun onContentUpdated</ID>

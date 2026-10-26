@@ -20,13 +20,9 @@ import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.project.Project
 import java.io.File
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlin.coroutines.cancellation.CancellationException
 
-suspend fun Project.chooseFile(
+// cancelling the dialog cancels the calling coroutine
+internal fun Project.chooseFile(
     descriptor: FileChooserDescriptor
-) = suspendCoroutine<File> { continuation ->
-    FileChooser.chooseFile(descriptor, this, null, null) { virtualFile ->
-        continuation.resume(File(virtualFile.path))
-    }
-}
+): File = FileChooser.chooseFile(descriptor, this, null)?.let { File(it.path) } ?: throw CancellationException("File choice was cancelled")
