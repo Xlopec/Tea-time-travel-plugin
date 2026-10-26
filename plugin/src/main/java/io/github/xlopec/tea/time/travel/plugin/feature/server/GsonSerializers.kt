@@ -32,6 +32,9 @@ import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 
+// objects without a type label are maps, e.g. Map<String, Int>
+private val MapType = Type.of("Map")
+
 internal fun Value.toJsonElement(): JsonElement =
     when (this) {
         is Null -> JsonNull.INSTANCE
@@ -53,7 +56,9 @@ internal fun JsonElement.toValue(): Value =
     }
 
 internal fun Ref.toJsonElement(): JsonElement = JsonObject().apply {
-    addProperty("@type", type.name)
+    if (type != MapType) {
+        addProperty("@type", type.name)
+    }
 
     for (property in properties) {
         add(property.name, property.v.toJsonElement())
@@ -81,7 +86,7 @@ internal fun JsonObject.toRef(): Ref {
         )
     }
 
-    return Ref(Type.of(this["@type"].asString), props)
+    return Ref(this["@type"]?.asString?.let(Type::of) ?: MapType, props)
 }
 
 internal fun JsonPrimitive.toValue(): Value = when {
@@ -94,4 +99,4 @@ internal fun JsonPrimitive.toValue(): Value = when {
 internal fun JsonPrimitive.toNumberValue(): NumberWrapper = NumberWrapper(asNumber)
 
 internal fun Iterable<JsonElement>.toCollectionWrapper(): CollectionWrapper =
-    CollectionWrapper(map { it.asJsonObject.toRef() })
+    CollectionWrapper(map { it.toValue() })
