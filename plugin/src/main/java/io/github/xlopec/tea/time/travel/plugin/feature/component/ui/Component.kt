@@ -7,13 +7,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
+import com.intellij.openapi.util.Disposer
+import com.intellij.ui.ScrollPaneFactory
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
@@ -51,6 +61,7 @@ internal fun Component(
             if (state.debugger.settings.isDetailedOutput) ::toReadableStringLong else ::toReadableStringShort
         val clipboardManager = LocalClipboardManager.current
         val platform = LocalPlatform.current
+        var selectedSnapshotId by remember(component.id) { mutableStateOf<SnapshotId?>(null) }
         val dependencies = remember(formatter, clipboardManager, platform) {
             PopupDependencies(
                 formatter = formatter,
@@ -66,19 +77,40 @@ internal fun Component(
                     roots = component.filteredSnapshots,
                     formatter = formatter,
                     valuePopupContent = { valuePopup(it, dependencies) },
-                    snapshotPopupContent = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) }
+                    snapshotPopupContent = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) },
+                    onSnapshotSelected = { selectedSnapshotId = it.meta.id },
                 )
             },
             second = {
-                Tree(
-                    modifier = Modifier.fillMaxSize().border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
-                    root = component.state,
-                    formatter = formatter,
-                    valuePopupContent = { valuePopup(it, dependencies) }
-                )
+                val stateTreeFactory = LocalStateTreeFactory.current
+                val stateTree = remember(stateTreeFactory, component.id) { stateTreeFactory?.invoke() }
+
+                if (stateTree == null) {
+                    Tree(
+                        modifier = Modifier.fillMaxSize().border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
+                        root = component.state,
+                        formatter = formatter,
+                        valuePopupContent = { valuePopup(it, dependencies) }
+                    )
+                } else {
+                    // no selection - follow the latest state, so each update highlights what has changed
+                    val roots = component.snapshots.firstOrNull { it.meta.id == selectedSnapshotId }?.roots
+                        ?: listOf("state" to component.state)
+
+                    DisposableEffect(stateTree) { onDispose { Disposer.dispose(stateTree) } }
+                    LaunchedEffect(stateTree, roots) { stateTree.show(roots) }
+                    SwingPanel(
+                        background = JewelTheme.globalColors.panelBackground,
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ScrollPaneFactory.createScrollPane(stateTree) },
+                    )
+                }
             },
             firstPaneMinWidth = SplitPaneMinContentHeight,
             secondPaneMinWidth = SplitPaneMinContentHeight,
         )
     }
 }
+
+private val OriginalSnapshot.roots
+    get() = listOfNotNull(message?.let { "message" to it }, "state" to state, "commands" to commands)

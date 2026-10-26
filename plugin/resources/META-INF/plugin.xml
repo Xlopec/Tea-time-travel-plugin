@@ -42,7 +42,18 @@
     </extensions>
 
     <actions>
-        <!-- Add your actions here -->
+        <action id="TeaTimeTravel.JumpToStateTypeSource"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.JumpToStateTypeSourceAction"
+                text="Jump to Type Source"
+                icon="AllIcons.Actions.Find"/>
+
+        <group id="TeaTimeTravel.StateTreePopup">
+            <reference ref="XDebugger.CopyValue"/>
+            <reference ref="XDebugger.CopyName"/>
+            <reference ref="XDebugger.CompareValueWithClipboard"/>
+            <separator/>
+            <reference ref="TeaTimeTravel.JumpToStateTypeSource"/>
+        </group>
     </actions>
 
 </idea-plugin>

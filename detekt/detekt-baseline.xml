@@ -129,7 +129,6 @@
     <ID>TrailingCommaOnCallSite:Plugin.kt:( modifier = Modifier .fillMaxSize() .padding(horizontal = 16.dp) )</ID>
     <ID>TrailingCommaOnCallSite:Plugin.kt:( modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp) )</ID>
     <ID>TrailingCommaOnCallSite:Plugin.kt:( modifier = Modifier.fillMaxWidth(), verticalSpacing = 12.dp, horizontalSpacing = 8.dp, state = state, handler = handler )</ID>
-    <ID>TrailingCommaOnCallSite:Plugin.kt:( modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), onImportSession = { scope.launch { handler(ImportSession(platform.chooseSessionFile())) } }, onExportSession = { scope.launch { platform.chooseExportSessionDirectory(state.debugger.componentIds)?.also(handler::invoke) } }, onServerAction = { handler(if (state.isStarted) StopServer else StartServer) }, onSettingsAction = { scope.launch { platform.navigateToSettings() } }, state = state )</ID>
     <ID>TrailingCommaOnCallSite:Plugin.kt:( modifier = Modifier.weight(2f) )</ID>
     <ID>TrailingCommaOnCallSite:PluginComponent.kt:( initializer = initializer, resolver = { snapshots -> contextOf&lt;CoroutineScope>().launch { snapshots.collect { snapshot -> with(environment) { resolve(snapshot) } } } }, updater = { m, s -> with(environment) { update(m, s) } }, scope = environment )</ID>
     <ID>TrailingCommaOnCallSite:PluginSettings.kt:PluginSettings$( detailedToStringCheckBox.isSelected, clearComponentSnapshotsOnAttachCheckBox.isSelected, (maxNumberOfSnapshots.value as Int).toPInt() )</ID>

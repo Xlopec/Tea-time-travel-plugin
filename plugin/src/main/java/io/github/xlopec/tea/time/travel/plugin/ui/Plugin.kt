@@ -46,7 +46,9 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.SelectComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.Component
+import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.LocalStateTreeFactory
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.MessageHandler
+import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.StateTree
 import io.github.xlopec.tea.time.travel.plugin.feature.info.InfoView
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
@@ -95,7 +97,11 @@ internal fun PluginSwingAdapter(
         setContent {
             PluginTheme {
                 val platform = remember { Platform(project, logger) }
-                Plugin(platform, component)
+                val stateTreeFactory = remember { { StateTree(project) } }
+
+                CompositionLocalProvider(LocalStateTreeFactory provides stateTreeFactory) {
+                    Plugin(platform, component)
+                }
             }
         }
     }
@@ -167,7 +173,7 @@ internal fun Plugin(
                 },
                 onServerAction = { handler(if (state.isStarted) StopServer else StartServer) },
                 onSettingsAction = { scope.launch { platform.navigateToSettings() } },
-                state = state
+                state = state,
             )
         }
     }

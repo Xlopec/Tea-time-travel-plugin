@@ -135,6 +135,7 @@ fun Tree(
     formatter: TreeFormatter,
     valuePopupContent: MenuScope.(Value) -> Unit,
     snapshotPopupContent: MenuScope.(FilteredSnapshot) -> Unit,
+    onSnapshotSelected: (FilteredSnapshot) -> Unit = {},
 ) {
     Box(
         modifier = modifier
@@ -151,7 +152,7 @@ fun Tree(
                 )
 
                 roots.forEach { root ->
-                    SnapshotSubTree(root, selection, valuePopupContent, snapshotPopupContent)
+                    SnapshotSubTree(root, selection, valuePopupContent, snapshotPopupContent, onSnapshotSelected)
                 }
             }
         }
@@ -193,6 +194,7 @@ private fun SnapshotSubTree(
     state: TreeSelectionState,
     valuePopupContent: MenuScope.(Value) -> Unit,
     snapshotPopupContent: MenuScope.(FilteredSnapshot) -> Unit,
+    onSnapshotSelected: (FilteredSnapshot) -> Unit,
 ) {
     val expanded = LocalInitialExpandState.current
     val expandState = remember { mutableStateOf(expanded) }
@@ -206,7 +208,8 @@ private fun SnapshotSubTree(
             icon = AllIconsKeys.FileTypes.Any_type,
             node = snapshot,
             state = state,
-            popupContent = { snapshotPopupContent(snapshot) }
+            popupContent = { snapshotPopupContent(snapshot) },
+            onSelect = { onSnapshotSelected(snapshot) },
         )
     } else {
         ExpandableNode(
@@ -217,7 +220,8 @@ private fun SnapshotSubTree(
             node = snapshot,
             state = state,
             expandedState = expandState,
-            popupContent = { snapshotPopupContent(snapshot) }
+            popupContent = { snapshotPopupContent(snapshot) },
+            onSelect = { onSnapshotSelected(snapshot) },
         )
     }
 
@@ -352,6 +356,7 @@ private fun LeafNode(
     state: TreeSelectionState,
     popupContent: MenuScope.() -> Unit,
     modifier: Modifier = Modifier,
+    onSelect: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier) {
         val showPopup = remember { mutableStateOf(false) }
@@ -372,13 +377,14 @@ private fun LeafNode(
                 // TODO: should handle both left and right clicks
                 .clickable { _, upOffset ->
                     state.value = node
+                    onSelect()
 
                     if (isSecondaryPressed) {
                         showPopup.value = true
                     }
                 },
             text = text,
-            icon = icon
+            icon = icon,
         )
     }
 }
@@ -394,6 +400,7 @@ private fun ExpandableNode(
     expandedState: MutableState<Boolean>,
     popupContent: MenuScope.() -> Unit,
     modifier: Modifier = Modifier,
+    onSelect: () -> Unit = {},
 ) {
     val showPopup = remember { mutableStateOf(false) }
 
@@ -411,6 +418,7 @@ private fun ExpandableNode(
             .indentLevel(level)
             .clickable { _, upOffset ->
                 state.value = node
+                onSelect()
 
                 if (isPrimaryPressed) {
                     expandedState.value = !expandedState.value
@@ -425,7 +433,7 @@ private fun ExpandableNode(
                 key = if (expandedState.value) AllIconsKeys.General.ChevronDown else AllIconsKeys.General.ChevronRight,
                 contentDescription = null
             )
-        }
+        },
     )
 }
 
