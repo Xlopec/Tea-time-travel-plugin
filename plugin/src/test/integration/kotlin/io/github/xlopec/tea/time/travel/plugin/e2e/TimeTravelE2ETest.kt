@@ -7,6 +7,7 @@ import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestStorageReso
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyState
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.NotificationResolver
@@ -181,6 +182,26 @@ internal class TimeTravelE2ETest {
         val snapshots = awaitComponent { it.snapshots.size == 3 }.snapshots
         assertEquals(listOf(null, add(1), add(10)), snapshots.map(OriginalSnapshot::message))
         app.awaitState(11)
+    }
+
+    @Test
+    fun `app tells its history again when the plugin lost it`() = e2e { app ->
+        awaitComponent { it.snapshots.size == 1 }
+        app.add(1)
+        app.add(2)
+        awaitComponent { it.snapshots.size == 3 }
+        pluginInput.emit(StopServer)
+        pluginState.filterNotNull().first { !it.isStarted }
+        pluginInput.emit(RemoveComponent(AppId))
+        pluginState.filterNotNull().first { AppId !in it.debugger.components }
+
+        pluginInput.emit(StartServer)
+
+        val snapshots = awaitComponent { it.snapshots.size == 3 }.snapshots
+        assertEquals(listOf(null, add(1), add(2)), snapshots.map(OriginalSnapshot::message))
+        assertEquals(listOf(counter(0), counter(1), counter(3)), snapshots.map(OriginalSnapshot::state))
+        app.add(3)
+        assertEquals(counter(6), awaitComponent { it.snapshots.size == 4 }.state)
     }
 
     private fun e2e(

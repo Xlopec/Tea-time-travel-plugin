@@ -45,6 +45,7 @@ import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.io.FileNotFoundException
 import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -193,6 +194,42 @@ internal class UpdateForNotificationTest {
             .updateForNotificationMessage(Resumed(component.id, Meta3.id))
 
         assertEquals(StartedFromPairs(ValidTestSettings, component.id to component.copy(previewing = null)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when component syncs its history then plugin replaces what it knew about the component`() {
+        val component = ThreeSnapshotsComponent()
+        val synced = listOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2"))
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(ComponentSynced(component.id, synced, previewing = Meta1.id))
+
+        val expected = DebuggableComponent(
+            id = component.id,
+            state = StringWrapper("2"),
+            snapshots = synced.toPersistentList(),
+            filteredSnapshots = synced.map { snapshot -> FilteredSnapshot(snapshot.meta, null, snapshot.state, null) }.toPersistentList(),
+            previewing = Meta1.id,
+        )
+        assertEquals(StartedFromPairs(ValidTestSettings, listOf(component.id to expected)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when unknown component syncs its history then plugin adds the component`() {
+        val synced = listOf(StateSnapshot(Meta1, "1"))
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings)
+            .updateForNotificationMessage(ComponentSynced(TestComponentId1, synced, previewing = null))
+
+        val expected = DebuggableComponent(
+            id = TestComponentId1,
+            state = StringWrapper("1"),
+            snapshots = synced.toPersistentList(),
+            filteredSnapshots = synced.map { snapshot -> FilteredSnapshot(snapshot.meta, null, snapshot.state, null) }.toPersistentList(),
+        )
+        assertEquals(StartedFromPairs(ValidTestSettings, listOf(TestComponentId1 to expected)), nextState)
         assertTrue(commands.isEmpty())
     }
 

@@ -36,6 +36,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.attachComponent
 import io.github.xlopec.tea.time.travel.plugin.model.componentIds
 import io.github.xlopec.tea.time.travel.plugin.model.debugger
 import io.github.xlopec.tea.time.travel.plugin.model.restartFrom
+import io.github.xlopec.tea.time.travel.plugin.model.syncComponent
 import io.github.xlopec.tea.time.travel.plugin.model.updateComponent
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.util.Locale
@@ -53,6 +54,7 @@ internal fun State.updateForNotificationMessage(
         is CursorMoved -> updateComponent(message.componentId) { component -> component.copy(previewing = message.snapshotId) }
         is Resumed -> updateComponent(message.componentId) { component -> component.copy(previewing = null) }
         is Restarted -> updateComponent(message.componentId) { component -> component.restartFrom(message.snapshotId) }
+        is ComponentSynced -> debugger(debugger.syncComponent(message.componentId, message.snapshots, message.previewing)).noCommand()
         is ComponentImportResult -> onComponentImportResult(message)
         is ComponentExportResult -> onComponentExportResult(message)
         is OperationException -> onOperationException(message)

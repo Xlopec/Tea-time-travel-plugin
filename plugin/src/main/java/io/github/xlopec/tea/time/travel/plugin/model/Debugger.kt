@@ -86,6 +86,24 @@ fun Debugger.attachComponent(
     return attachComponent(id, componentState.appendSnapshot(snapshot, state))
 }
 
+// the component told its whole history, it replaces what the plugin knew about the component except its filter
+internal fun Debugger.syncComponent(
+    id: ComponentId,
+    snapshots: List<OriginalSnapshot>,
+    previewing: SnapshotId?,
+): Debugger {
+    val last = snapshots.lastOrNull() ?: return this
+    val component = snapshots.fold(getComponentOrNew(id, last.state).removeSnapshots()) { component, snapshot ->
+        component.appendSnapshot(snapshot, snapshot.state)
+    }
+
+    return putComponent(
+        id = id,
+        component = component.dropExtraSnapshots(settings.maxSnapshots.toUInt()).copy(previewing = previewing),
+        selectedComponent = selectedComponent ?: id,
+    )
+}
+
 fun Debugger.updateFilter(
     id: ComponentId,
     filterInput: String,
