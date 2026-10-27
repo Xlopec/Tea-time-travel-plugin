@@ -19,7 +19,6 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.integration
 import io.github.xlopec.tea.core.Update
 import io.github.xlopec.tea.core.command
 import io.github.xlopec.tea.core.noCommand
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoReplayMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
@@ -39,7 +38,6 @@ import io.github.xlopec.tea.time.travel.plugin.model.removeSnapshots
 import io.github.xlopec.tea.time.travel.plugin.model.selectComponent
 import io.github.xlopec.tea.time.travel.plugin.model.settings
 import io.github.xlopec.tea.time.travel.plugin.model.snapshot
-import io.github.xlopec.tea.time.travel.plugin.model.state
 import io.github.xlopec.tea.time.travel.plugin.model.updateFilter
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 
@@ -59,7 +57,6 @@ fun State.onUpdateForComponentMessage(
         message is RemoveComponent -> onRemoveComponent(message)
         message is SelectComponent -> onSelectComponent(message.id)
         message is ApplyMessage && server is Server -> onApplyMessage(message, server)
-        message is ApplyState && server is Server -> onApplyState(message, server)
         message is UpdateFilter -> onUpdateFilter(message)
         message is TimeTravelMessage -> onTimeTravel(message)
         else -> onUnhandledMessage(message)
@@ -91,12 +88,6 @@ private fun State.onTimeTravel(
         is RestartFromSnapshot -> DoRestart(message.componentId, message.snapshotId, message.rerunCommands, server)
     })
 }
-
-private fun State.onApplyState(
-    message: ApplyState,
-    server: Server,
-): Update<State, Command> =
-    command(DoApplyState(message.componentId, state(message), server))
 
 private fun State.onApplyMessage(
     message: ApplyMessage,
@@ -131,10 +122,6 @@ private fun State.onUpdateFilter(
     message: UpdateFilter,
 ): Update<State, Nothing> =
     debugger(debugger.updateFilter(message.id, message.input, message.ignoreCase, message.option)).noCommand()
-
-private fun State.state(
-    message: ApplyState,
-) = state(message.componentId, message.snapshotId)
 
 private fun State.messageFor(
     message: ApplyMessage,

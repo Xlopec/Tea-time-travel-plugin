@@ -250,50 +250,6 @@ internal class UpdateForNotificationTest {
     }
 
     @Test
-    fun `when apply state then it gets applied`() {
-        val otherStates = ComponentDebugStates('a'..'z') { strId ->
-            val id = ComponentId(strId)
-
-            if (id.value == "a") {
-                ComponentDebugState(id)
-            } else {
-                NonEmptyComponentDebugState(id, SnapshotMeta(RandomSnapshotId(), TestTimestamp1))
-            }
-        }
-
-        val componentId = ComponentId("a")
-        val newState = StringWrapper("d")
-
-        val (nextState, commands) = StartedFromPairs(
-            settings = ValidTestSettings,
-            activeComponent = componentId,
-            states = otherStates
-        ).updateForNotificationMessage(StateDeployed(componentId, newState))
-
-        val expectedDebugState = DebuggableComponent(componentId, newState)
-
-        assertEquals(
-            StartedFromPairs(
-                settings = ValidTestSettings,
-                activeComponent = componentId,
-                states = otherStates.takeLast(otherStates.size - 1) + (componentId to expectedDebugState)
-            ),
-            nextState
-        )
-        assertTrue(commands.isEmpty())
-    }
-
-    @Test
-    fun `when apply state and component does not exist then it does not get applied`() {
-        val state = StartedFromPairs(settings = ValidTestSettings, states = ComponentDebugStates())
-
-        val (nextState, commands) = state.updateForNotificationMessage(StateDeployed(ComponentId("a"), StringWrapper("d")))
-
-        assertSame(state, nextState)
-        assertTrue(commands.isEmpty())
-    }
-
-    @Test
     fun `when append new component then it gets appended`() {
         val otherStates = ComponentDebugStates { strId -> ComponentDebugState(ComponentId(strId)) }
         val componentId = ComponentId("a")

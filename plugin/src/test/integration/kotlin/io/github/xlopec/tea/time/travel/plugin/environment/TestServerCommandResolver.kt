@@ -6,8 +6,6 @@ import io.github.xlopec.tea.core.effect
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStarted
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStopped
-import io.github.xlopec.tea.time.travel.plugin.feature.notification.StateDeployed
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoReplayMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoStartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoStopServer
@@ -27,7 +25,6 @@ class SimpleTestServerCommandResolver : TestServerCommandResolver {
                 is DoStartServer -> ServerStarted(StartedTestServerStub)
                 is DoStopServer -> ServerStopped
                 is DoReplayMessage -> null
-                is DoApplyState -> StateDeployed(command.id, command.state)
                 else -> error("shouldn't get here")
             }
         }

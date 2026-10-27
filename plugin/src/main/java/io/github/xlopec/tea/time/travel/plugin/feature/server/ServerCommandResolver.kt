@@ -7,14 +7,12 @@ import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStarted
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStopped
-import io.github.xlopec.tea.time.travel.plugin.feature.notification.StateDeployed
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.plugin.integration.DebugServerException
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.NetworkException
 import io.github.xlopec.tea.time.travel.plugin.integration.ServerCommand
 import io.github.xlopec.tea.time.travel.plugin.model.Server
-import io.github.xlopec.tea.time.travel.protocol.ApplyState
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.JumpTo
 import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
@@ -50,7 +48,6 @@ private class ServerCommandResolverImpl(
                 is DoStartServer -> command.start()
                 is DoStopServer -> command.stop()
                 is DoReplayMessage -> command.replay()
-                is DoApplyState -> command.applyState()
                 is DoPreview -> command.preview()
                 is DoResume -> command.resume()
                 is DoRestart -> command.restart()
@@ -99,16 +96,6 @@ private class ServerCommandResolverImpl(
                 this,
             )
         }
-
-    private suspend fun DoApplyState.applyState() = Either.catch {
-        server(id, ApplyState(state.toJsonElement()))
-        StateDeployed(id, state)
-    }.mapLeft {
-        OperationException(
-            DebugServerException("Plugin failed to apply state to component ${id.value}", it),
-            this,
-        )
-    }
 }
 
 private val ServerAddress.humanReadable: String

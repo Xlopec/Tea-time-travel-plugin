@@ -4,7 +4,6 @@ import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.plugin.integration.ServerCommand
 import io.github.xlopec.tea.time.travel.plugin.model.Server
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
-import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 
 @JvmInline
@@ -21,12 +20,6 @@ internal data class DoReplayMessage(
     val id: ComponentId,
     val snapshotId: SnapshotId,
     val server: Server,
-) : ServerCommand
-
-data class DoApplyState(
-    val id: ComponentId,
-    val state: Value,
-    val server: Server
 ) : ServerCommand
 
 internal data class DoPreview(

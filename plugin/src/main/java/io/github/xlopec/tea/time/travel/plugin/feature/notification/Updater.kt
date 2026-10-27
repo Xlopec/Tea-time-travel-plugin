@@ -48,8 +48,6 @@ internal fun State.updateForNotificationMessage(
         is ServerStarted -> onStarted(message.server)
         is ServerStopped -> onStopped()
         is AppendSnapshot -> onAppendSnapshot(message)
-        // fixme this might not work
-        is StateDeployed -> onStateDeployed(message)
         is ComponentAttached -> onComponentAttached(message)
         is CursorMoved -> updateComponent(message.componentId) { component -> component.copy(previewing = message.snapshotId) }
         is Resumed -> updateComponent(message.componentId) { component -> component.copy(previewing = null) }
@@ -152,15 +150,6 @@ private inline fun State.updateComponent(
     val component = debugger.components[id] ?: return noCommand()
 
     return debugger(debugger.updateComponent(id, update(component))).noCommand()
-}
-
-private fun State.onStateDeployed(
-    message: StateDeployed,
-): Update<State, Command> {
-    val component = debugger.components[message.id] ?: return noCommand()
-    val updated = component.copy(state = message.state)
-
-    return debugger(debugger.updateComponent(updated.id, updated)).noCommand()
 }
 
 private fun State.onOperationException(

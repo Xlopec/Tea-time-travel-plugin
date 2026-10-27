@@ -36,12 +36,6 @@ data class AppendSnapshot(
     val commands: CollectionWrapper,
 ) : NotificationMessage
 
-// todo we should either implement ack protocol or remove this message
-data class StateDeployed(
-    val id: ComponentId,
-    val state: Value
-) : NotificationMessage
-
 // the component previews the snapshot, its live timeline goes on
 internal data class CursorMoved(
     val componentId: ComponentId,

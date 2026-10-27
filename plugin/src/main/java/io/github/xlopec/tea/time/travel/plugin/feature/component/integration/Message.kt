@@ -46,11 +46,6 @@ data class ApplyMessage(
     val snapshotId: SnapshotId
 ) : ComponentMessage
 
-data class ApplyState(
-    val componentId: ComponentId,
-    val snapshotId: SnapshotId
-) : ComponentMessage
-
 @JvmInline
 value class RemoveComponent(
     val id: ComponentId

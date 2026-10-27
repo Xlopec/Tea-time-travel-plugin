@@ -5,7 +5,6 @@ import io.github.xlopec.tea.core.Initializer
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestNotificationResolver
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestStorageResolver
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
-import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyState
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
@@ -102,19 +101,6 @@ internal class TimeTravelE2ETest {
 
         app.awaitState(4)
         assertEquals(counter(4), awaitComponent { it.snapshots.size == 3 }.state)
-    }
-
-    @Test
-    fun `rewinding to a snapshot puts app into that snapshot's state`() = e2e { app ->
-        awaitComponent { it.snapshots.size == 1 }
-        app.add(1)
-        app.add(2)
-        val first = awaitComponent { it.snapshots.size == 3 }.snapshots[1]
-        app.awaitState(3)
-
-        pluginInput.emit(ApplyState(AppId, first.meta.id))
-
-        app.awaitState(1)
     }
 
     @Test
