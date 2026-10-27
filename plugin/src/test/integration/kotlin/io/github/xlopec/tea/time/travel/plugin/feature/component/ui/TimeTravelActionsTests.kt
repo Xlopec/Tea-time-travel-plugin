@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
-import io.github.xlopec.tea.time.travel.plugin.data.ComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
@@ -19,11 +18,14 @@ import io.github.xlopec.tea.time.travel.plugin.environment.TestPlatform
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
+import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.model.Debugger
 import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
@@ -36,7 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 
-class SnapshotActionsTests {
+class TimeTravelActionsTests {
 
     @get:Rule
     val rule = createComposeRule()
@@ -79,13 +81,32 @@ class SnapshotActionsTests {
 
     @Test
     fun `when server is stopped then snapshot popup has no time travel actions`() = rule {
-        setComponent(state = State(debugger = TestDebugger))
+        setComponent(state = State(debugger = TestDebugger()))
 
         onNodeWithTag(Tag(TestMeta)).performMouseInput { rightClick() }
 
         onNodeWithText("Delete").assertExists()
         onNodeWithText("Preview in app").assertDoesNotExist()
         onNodeWithText("Replay message").assertDoesNotExist()
+    }
+
+    @Test
+    fun `when component previews a snapshot then plugin tells that app input is ignored and offers resuming`() = rule {
+        val messages = setComponent(state = State(TestDebugger(previewing = TestSnapshotId1), StartedTestServerStub))
+
+        onNodeWithText(PreviewNotice).assertExists()
+        onNodeWithText("Resume").performClick()
+        awaitIdle()
+
+        assertEquals(ResumeLive(TestComponentId1), messages.last())
+    }
+
+    @Test
+    fun `when component shows its live timeline then plugin shows no preview notice`() = rule {
+        setComponent()
+
+        onNodeWithText(PreviewNotice).assertDoesNotExist()
+        onNodeWithText("Resume").assertDoesNotExist()
     }
 
     private suspend fun ComposeContentTestRule.pick(
@@ -97,7 +118,7 @@ class SnapshotActionsTests {
     }
 
     private fun ComposeContentTestRule.setComponent(
-        state: State = State(TestDebugger, StartedTestServerStub),
+        state: State = State(TestDebugger(), StartedTestServerStub),
     ): List<Message> {
         val messages = mutableListOf<Message>()
 
@@ -111,16 +132,20 @@ class SnapshotActionsTests {
     }
 }
 
+private const val PreviewNotice = "Previewing a snapshot, app input is ignored"
 private val TestMeta = SnapshotMeta(TestSnapshotId1, TestTimestamp1)
 
-private val TestDebugger = Debugger(
+private fun TestDebugger(
+    previewing: SnapshotId? = null,
+) = Debugger(
     settings = ValidTestSettings,
     components = persistentMapOf(
-        ComponentDebugState(
-            componentId = TestComponentId1,
+        TestComponentId1 to DebuggableComponent(
+            id = TestComponentId1,
+            state = TestUserValue,
             snapshots = persistentListOf(OriginalSnapshot(TestMeta, StringWrapper("message"), TestUserValue, CollectionWrapper())),
             filteredSnapshots = persistentListOf(FilteredSnapshot(TestMeta, StringWrapper("message"), TestUserValue, CollectionWrapper())),
-            state = TestUserValue,
+            previewing = previewing,
         ),
     ),
 )

@@ -18,6 +18,7 @@ import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.ScrollPaneFactory
@@ -31,6 +32,7 @@ import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import org.jetbrains.jewel.foundation.Stroke
 import org.jetbrains.jewel.foundation.modifier.border
 import org.jetbrains.jewel.foundation.theme.JewelTheme
+import org.jetbrains.jewel.ui.component.InlineInformationBanner
 import org.jetbrains.jewel.ui.component.VerticalSplitLayout
 import org.jetbrains.jewel.ui.theme.dividerStyle
 
@@ -49,6 +51,14 @@ internal fun Component(
     handler: MessageHandler,
 ) {
     Column(modifier = Modifier.testTag(ComponentTag(component.id))) {
+
+        if (component.previewing != null) {
+            InlineInformationBanner(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                text = "Previewing a snapshot, app input is ignored",
+                linkActions = { if (state.isStarted) action("Resume") { handler(ResumeLive(component.id)) } },
+            )
+        }
 
         FiltersHeader(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
