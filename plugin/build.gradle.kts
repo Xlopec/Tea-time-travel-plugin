@@ -24,6 +24,7 @@
 
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -77,6 +78,13 @@ sourceSets {
     // debuggable app for e2e tests, it runs in its own JVM because the IDE pins coroutines and ktor
     // versions the tea-time-travel client isn't binary compatible with
     create("e2eApp")
+}
+
+// the app inlines public inline functions of tea-time-travel, and changes of their bodies don't make it recompile
+tasks.named<KotlinCompile>("compileE2eAppKotlin") {
+    incremental = false
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
 }
 
 tasks.test {
