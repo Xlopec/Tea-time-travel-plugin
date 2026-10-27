@@ -27,7 +27,10 @@ import io.github.xlopec.tea.time.travel.gson.GsonNotifyComponentSnapshot
 import io.github.xlopec.tea.time.travel.gson.GsonNotifyServer
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.CursorMoved
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.Restarted
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.Resumed
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.plugin.integration.IncompatibleClientException
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
@@ -201,8 +204,9 @@ private suspend fun processIncomingFrame(
                     message.toNotification(packet.componentId, SnapshotMeta(message.id)),
                 )
 
-                // the plugin doesn't track components' history cursors yet
-                is NotifyCursorMoved, is NotifyResumed, is NotifyRestarted -> Unit
+                is NotifyCursorMoved -> events.emit(CursorMoved(packet.componentId, SnapshotId(message.id.value)))
+                is NotifyResumed -> events.emit(Resumed(packet.componentId, SnapshotId(message.id.value)))
+                is NotifyRestarted -> events.emit(Restarted(packet.componentId, SnapshotId(message.id.value)))
             }
         } catch (e: Throwable) {
             events.emit(OperationException(PacketDecodeException("Couldn't decode client packet", e)))

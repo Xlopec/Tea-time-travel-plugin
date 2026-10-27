@@ -7,7 +7,10 @@ import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.CursorMoved
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.Restarted
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.Resumed
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
@@ -90,6 +93,27 @@ internal class ProtocolContractTest {
         assertEquals(contractState(counter = "0", last = Reset), event.oldState)
         assertEquals(contractState(counter = "2", last = add("2")), event.newState)
         assertEquals(CollectionWrapper(command("update")), event.commands)
+    }
+
+    @Test
+    fun `server decodes cursor moved packet sent by the client`() = exchange { _, events ->
+        send(Frame.Text(fixture("cursor-moved.json")))
+
+        assertEquals(CursorMoved(TestComponentId, SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000c"))), events.first())
+    }
+
+    @Test
+    fun `server decodes resumed packet sent by the client`() = exchange { _, events ->
+        send(Frame.Text(fixture("resumed.json")))
+
+        assertEquals(Resumed(TestComponentId, SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000d"))), events.first())
+    }
+
+    @Test
+    fun `server decodes restarted packet sent by the client`() = exchange { _, events ->
+        send(Frame.Text(fixture("restarted.json")))
+
+        assertEquals(Restarted(TestComponentId, SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000e"))), events.first())
     }
 
     @Test
