@@ -30,8 +30,8 @@ data class CounterCommand(
     val name: String,
 )
 
-// Protocol with the e2e test: reads "add <n>" lines from stdin, prints "ready" once it accepts input
-// and "state <n>" for every snapshot. Exits when stdin is closed
+// Protocol with the e2e test: reads "add <n>" lines from stdin, prints "ready" once it accepts input,
+// "input" once a line is handed to the component and "state <n>" for every snapshot. Exits when stdin is closed
 fun main(
     args: Array<String>,
 ): Unit = runBlocking(Dispatchers.Default) {
@@ -53,5 +53,6 @@ fun main(
     while (true) {
         val line = withContext(Dispatchers.IO) { readlnOrNull() } ?: exitProcess(0)
         input.emit(Add(line.removePrefix("add ").toInt()))
+        println("input")
     }
 }

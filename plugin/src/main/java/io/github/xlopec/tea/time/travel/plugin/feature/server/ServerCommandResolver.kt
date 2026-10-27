@@ -3,6 +3,7 @@ package io.github.xlopec.tea.time.travel.plugin.feature.server
 import arrow.core.Either
 import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.effects
+import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStarted
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStopped
@@ -12,8 +13,14 @@ import io.github.xlopec.tea.time.travel.plugin.integration.DebugServerException
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.NetworkException
 import io.github.xlopec.tea.time.travel.plugin.integration.ServerCommand
+import io.github.xlopec.tea.time.travel.plugin.model.Server
 import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ApplyState
+import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import io.github.xlopec.tea.time.travel.protocol.JumpTo
+import io.github.xlopec.tea.time.travel.protocol.RestartFrom
+import io.github.xlopec.tea.time.travel.protocol.Resume
+import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -44,6 +51,9 @@ private class ServerCommandResolverImpl(
                 is DoStopServer -> command.stop()
                 is DoApplyMessage -> command.applyMessage()
                 is DoApplyState -> command.applyState()
+                is DoPreview -> command.preview()
+                is DoResume -> command.resume()
+                is DoRestart -> command.restart()
                 else -> error("shouldn't get here")
             }.fold(::setOf, ::setOfNotNull)
         }
@@ -77,6 +87,25 @@ private class ServerCommandResolverImpl(
                     this,
                 )
             }
+
+    private suspend fun DoPreview.preview() = send(server, id, JumpTo(ProtocolSnapshotId(snapshotId.value)))
+
+    private suspend fun DoResume.resume() = send(server, id, Resume)
+
+    private suspend fun DoRestart.restart() =
+        send(server, id, RestartFrom(ProtocolSnapshotId(snapshotId.value), rerunCommands))
+
+    private suspend fun ServerCommand.send(
+        server: Server,
+        id: ComponentId,
+        message: GsonClientMessage,
+    ) = Either.catch { server(id, message); null }
+        .mapLeft {
+            OperationException(
+                DebugServerException("Plugin failed to send $message to component ${id.value}", it),
+                this,
+            )
+        }
 
     private suspend fun DoApplyState.applyState() = Either.catch {
         server(id, ApplyState(state.toJsonElement()))

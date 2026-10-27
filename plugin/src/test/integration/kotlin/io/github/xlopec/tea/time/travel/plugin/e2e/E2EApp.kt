@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.update
 
 // Runs src/e2eApp CounterApp in a separate JVM, see its main for the stdin/stdout protocol
 internal class E2EApp(
@@ -22,6 +23,7 @@ internal class E2EApp(
     private val stdin = process.outputStream.bufferedWriter()
     private val ready = MutableStateFlow(false)
     private val state = MutableStateFlow<Int?>(null)
+    private val inputs = MutableStateFlow(0)
     private val log = StringBuffer()
 
     init {
@@ -30,6 +32,7 @@ internal class E2EApp(
                 log.appendLine(line)
                 when {
                     line == "ready" -> ready.value = true
+                    line == "input" -> inputs.update { it + 1 }
                     line.startsWith("state ") -> state.value = line.removePrefix("state ").toInt()
                 }
             }
@@ -50,11 +53,15 @@ internal class E2EApp(
         state.first { it == value }
     }
 
-    fun add(
+    // returns once the app handed the message to its component
+    suspend fun add(
         amount: Int,
     ) {
+        val handed = inputs.value
+
         stdin.write("add $amount\n")
         stdin.flush()
+        inputs.first { it > handed }
     }
 
     override fun close() {

@@ -6,6 +6,9 @@ import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestNotificatio
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestStorageResolver
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyState
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.NotificationResolver
 import io.github.xlopec.tea.time.travel.plugin.feature.server.ServerCommandResolver
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
@@ -111,6 +114,58 @@ internal class TimeTravelE2ETest {
         pluginInput.emit(ApplyState(AppId, first.meta.id))
 
         app.awaitState(1)
+    }
+
+    @Test
+    fun `previewing a snapshot shows its state in app`() = e2e { app ->
+        awaitComponent { it.snapshots.size == 1 }
+        app.add(1)
+        app.add(2)
+        val first = awaitComponent { it.snapshots.size == 3 }.snapshots[1]
+        app.awaitState(3)
+
+        pluginInput.emit(PreviewSnapshot(AppId, first.meta.id))
+
+        app.awaitState(1)
+        awaitComponent { it.previewing == first.meta.id }
+    }
+
+    @Test
+    fun `app input is ignored while previewing and resuming returns app to its live state`() = e2e { app ->
+        awaitComponent { it.snapshots.size == 1 }
+        app.add(1)
+        app.add(2)
+        val first = awaitComponent { it.snapshots.size == 3 }.snapshots[1]
+        pluginInput.emit(PreviewSnapshot(AppId, first.meta.id))
+        awaitComponent { it.previewing == first.meta.id }
+        app.add(5)
+
+        pluginInput.emit(ResumeLive(AppId))
+
+        app.awaitState(3)
+        awaitComponent { it.previewing == null }
+        app.add(10)
+        val snapshots = awaitComponent { it.snapshots.size == 4 }.snapshots
+        assertEquals(listOf(null, add(1), add(2), add(10)), snapshots.map(OriginalSnapshot::message))
+        app.awaitState(13)
+    }
+
+    @Test
+    fun `restarting from a snapshot drops the snapshots after it and app continues from there`() = e2e { app ->
+        awaitComponent { it.snapshots.size == 1 }
+        app.add(1)
+        app.add(2)
+        val first = awaitComponent { it.snapshots.size == 3 }.snapshots[1]
+        app.awaitState(3)
+
+        pluginInput.emit(RestartFromSnapshot(AppId, first.meta.id, rerunCommands = false))
+
+        app.awaitState(1)
+        assertEquals(listOf(counter(0), counter(1)), awaitComponent { it.snapshots.size == 2 }.snapshots.map(OriginalSnapshot::state))
+        app.add(10)
+        val snapshots = awaitComponent { it.snapshots.size == 3 }.snapshots
+        assertEquals(listOf(null, add(1), add(10)), snapshots.map(OriginalSnapshot::message))
+        app.awaitState(11)
     }
 
     private fun e2e(
