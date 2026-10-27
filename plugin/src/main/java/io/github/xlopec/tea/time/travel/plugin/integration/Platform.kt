@@ -2,6 +2,7 @@ package io.github.xlopec.tea.time.travel.plugin.integration
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
@@ -13,6 +14,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.PsiNavigateUtil
+import com.intellij.util.concurrency.AppExecutorUtil
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.PluginSettings
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.ExportSessions
 import io.github.xlopec.tea.time.travel.plugin.model.Type
@@ -20,6 +22,7 @@ import io.github.xlopec.tea.time.travel.plugin.util.chooseFile
 import io.github.xlopec.tea.time.travel.plugin.util.javaPsiFacade
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.io.File
+import java.util.concurrent.CancellationException
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,12 +35,8 @@ interface Platform {
         ids: ImmutableSet<ComponentId>,
     ): ExportSessions?
 
-    fun psiClassFor(
-        type: Type
-    ): PsiClass?
-
     fun navigateToSources(
-        psiClass: PsiClass
+        type: Type
     )
 
     fun navigateToSettings()
@@ -74,17 +73,16 @@ private class PlatformImpl(
         }
     }
 
-    override fun psiClassFor(type: Type): PsiClass? =
-        // findClass throws exception when indexing is in progress
-        runCatching {
-            ReadAction.compute<PsiClass?, Throwable> {
-                project.javaPsiFacade.findClass(type.name, GlobalSearchScope.projectScope(project))
-            }
+    // looking a class up is too slow for the EDT, so it happens in the background and navigation back on the EDT
+    override fun navigateToSources(type: Type) {
+        ReadAction.nonBlocking<PsiClass?> {
+            project.javaPsiFacade.findClass(type.name, GlobalSearchScope.projectScope(project))
         }
-            .onFailure { logger.warn("Exception while searching for psi class for $type", it) }
-            .getOrNull()
-
-    override fun navigateToSources(psiClass: PsiClass) = PsiNavigateUtil.navigate(psiClass)
+            .inSmartMode(project)
+            .finishOnUiThread(ModalityState.nonModal()) { psiClass -> psiClass?.let(PsiNavigateUtil::navigate) }
+            .submit(AppExecutorUtil.getAppExecutorService())
+            .onError { th -> if (th !is CancellationException) logger.warn("Can't find sources of $type", th) }
+    }
     override fun navigateToSettings() = ApplicationManager.getApplication().invokeLater {
         ShowSettingsUtil.getInstance().showSettingsDialog(project, PluginSettings::class.java)
     }

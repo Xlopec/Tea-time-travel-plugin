@@ -111,18 +111,12 @@ private fun MenuScope.refActionItems(
 ) {
     copyActionItem(AnnotatedString(type.name), dependencies)
 
-    val psiClass = dependencies.platform.psiClassFor(type)
-
-    if (psiClass != null) {
-        selectableItem(
-            selected = false,
-            iconKey = AllIconsKeys.Nodes.Class,
-            onClick = {
-                dependencies.platform.navigateToSources(psiClass)
-            }
-        ) {
-            Text("Jump to sources")
-        }
+    selectableItem(
+        selected = false,
+        iconKey = AllIconsKeys.Nodes.Class,
+        onClick = { dependencies.platform.navigateToSources(type) },
+    ) {
+        Text("Jump to sources")
     }
 }
 

@@ -110,9 +110,7 @@ internal class JumpToStateTypeSourceAction : DumbAwareAction() {
     ) {
         val project = e.project ?: return
         val ref = e.selectedRef ?: return
-        val platform = Platform(project, PluginLogger)
-
-        platform.psiClassFor(ref.type)?.let(platform::navigateToSources)
+        Platform(project, PluginLogger).navigateToSources(ref.type)
     }
 }
 
