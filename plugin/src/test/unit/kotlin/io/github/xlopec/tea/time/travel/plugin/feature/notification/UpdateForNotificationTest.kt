@@ -198,6 +198,17 @@ internal class UpdateForNotificationTest {
     }
 
     @Test
+    fun `when component doesn't have a requested snapshot then plugin warns about it`() {
+        val component = ThreeSnapshotsComponent()
+        val state = StartedFromPairs(ValidTestSettings, component.id to component)
+
+        val (nextState, commands) = state.updateForNotificationMessage(SnapshotNotFound(component.id, Meta1.id))
+
+        assertSame(state, nextState)
+        assertEquals(setOf(DoWarnSnapshotNotFound(component.id)), commands)
+    }
+
+    @Test
     fun `when component syncs its history then plugin replaces what it knew about the component`() {
         val component = ThreeSnapshotsComponent()
         val synced = listOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2"))

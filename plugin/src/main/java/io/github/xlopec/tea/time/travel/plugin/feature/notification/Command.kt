@@ -35,3 +35,7 @@ data class DoNotifyFileOperationFailure(
     val description: String,
     val forFile: File? = null,
 ) : NotifyCommand
+
+internal data class DoWarnSnapshotNotFound(
+    val componentId: ComponentId,
+) : NotifyCommand

@@ -53,6 +53,7 @@ internal fun State.updateForNotificationMessage(
         is Resumed -> updateComponent(message.componentId) { component -> component.copy(previewing = null) }
         is Restarted -> updateComponent(message.componentId) { component -> component.restartFrom(message.snapshotId) }
         is ComponentSynced -> debugger(debugger.syncComponent(message.componentId, message.snapshots, message.previewing)).noCommand()
+        is SnapshotNotFound -> command(DoWarnSnapshotNotFound(message.componentId))
         is ComponentImportResult -> onComponentImportResult(message)
         is ComponentExportResult -> onComponentExportResult(message)
         is OperationException -> onOperationException(message)

@@ -34,6 +34,7 @@ private class NotificationResolverImpl(
         when (command) {
             is DoNotifyOperationException -> command.showOperationException()
             is DoWarnUnacceptableMessage -> command.showUnacceptableMessageWarning()
+            is DoWarnSnapshotNotFound -> command.showSnapshotNotFoundWarning()
             is DoNotifyComponentAttached -> command.showComponentAttachedNotification()
             is DoNotifyFileOperationSuccess -> command.showFileOperationSuccess()
             is DoNotifyFileOperationFailure -> command.showFileOperationFailure()
@@ -68,6 +69,14 @@ private class NotificationResolverImpl(
             description,
             NotificationType.ERROR,
             listOfNotNull(openFileAction)
+        )
+    }
+
+    private fun DoWarnSnapshotNotFound.showSnapshotNotFoundWarning() {
+        project.showNotification(
+            "Snapshot isn't in the app anymore",
+            "Component ${componentId.value} keeps only its most recent snapshots, pick a newer one",
+            NotificationType.WARNING,
         )
     }
 
