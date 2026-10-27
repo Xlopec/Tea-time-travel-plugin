@@ -17,10 +17,10 @@ value class DoStopServer(
     val server: Server
 ) : ServerCommand
 
-data class DoApplyMessage(
+internal data class DoReplayMessage(
     val id: ComponentId,
-    val command: Value,
-    val server: Server
+    val snapshotId: SnapshotId,
+    val server: Server,
 ) : ServerCommand
 
 data class DoApplyState(

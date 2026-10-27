@@ -151,6 +151,21 @@ internal class TimeTravelE2ETest {
     }
 
     @Test
+    fun `replaying a message while previewing resumes and applies it to the live state`() = e2e { app ->
+        awaitComponent { it.snapshots.size == 1 }
+        app.add(1)
+        app.add(2)
+        val (first, second) = awaitComponent { it.snapshots.size == 3 }.snapshots.drop(1)
+        pluginInput.emit(PreviewSnapshot(AppId, first.meta.id))
+        app.awaitState(1)
+
+        pluginInput.emit(ApplyMessage(AppId, second.meta.id))
+
+        app.awaitState(5)
+        assertEquals(counter(5), awaitComponent { it.snapshots.size == 4 && it.previewing == null }.state)
+    }
+
+    @Test
     fun `restarting from a snapshot drops the snapshots after it and app continues from there`() = e2e { app ->
         awaitComponent { it.snapshots.size == 1 }
         app.add(1)

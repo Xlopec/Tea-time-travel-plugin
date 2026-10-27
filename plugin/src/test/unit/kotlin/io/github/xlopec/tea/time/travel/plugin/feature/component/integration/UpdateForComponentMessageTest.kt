@@ -32,9 +32,9 @@ import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.data.times
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoReplayMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoResume
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.DoStoreSettings
@@ -201,7 +201,7 @@ internal class UpdateForComponentMessageTest {
     }
 
     @Test
-    fun `when apply message and plugin state is Started then a proper Value is found and correct command is returned`() {
+    fun `when apply message and plugin state is Started then plugin asks to replay that snapshot message`() {
 
         val componentId = ComponentId("a")
         val snapshotId = RandomSnapshotId()
@@ -221,7 +221,7 @@ internal class UpdateForComponentMessageTest {
         val (state, commands) = initialState.onUpdateForComponentMessage(ApplyMessage(componentId, snapshotId))
 
         assertSame(initialState, state)
-        assertEquals(setOf(DoApplyMessage(componentId, value, StartedTestServerStub)), commands)
+        assertEquals(setOf(DoReplayMessage(componentId, snapshotId, StartedTestServerStub)), commands)
     }
 
     @Test

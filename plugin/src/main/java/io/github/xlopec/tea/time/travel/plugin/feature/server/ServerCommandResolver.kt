@@ -14,10 +14,10 @@ import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.NetworkException
 import io.github.xlopec.tea.time.travel.plugin.integration.ServerCommand
 import io.github.xlopec.tea.time.travel.plugin.model.Server
-import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ApplyState
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.JumpTo
+import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
 import io.github.xlopec.tea.time.travel.protocol.RestartFrom
 import io.github.xlopec.tea.time.travel.protocol.Resume
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
@@ -49,7 +49,7 @@ private class ServerCommandResolverImpl(
             when (command) {
                 is DoStartServer -> command.start()
                 is DoStopServer -> command.stop()
-                is DoApplyMessage -> command.applyMessage()
+                is DoReplayMessage -> command.replay()
                 is DoApplyState -> command.applyState()
                 is DoPreview -> command.preview()
                 is DoResume -> command.resume()
@@ -79,18 +79,11 @@ private class ServerCommandResolverImpl(
             OperationException(NetworkException(it.message ?: message, it), this, message)
         }.map(::ServerStarted)
 
-    private suspend fun DoApplyMessage.applyMessage() =
-        Either.catch { server(id, ApplyMessage(command.toJsonElement())); null }
-            .mapLeft {
-                OperationException(
-                    DebugServerException("Plugin failed to apply message to component ${id.value}", it),
-                    this,
-                )
-            }
-
     private suspend fun DoPreview.preview() = send(server, id, JumpTo(ProtocolSnapshotId(snapshotId.value)))
 
     private suspend fun DoResume.resume() = send(server, id, Resume)
+
+    private suspend fun DoReplayMessage.replay() = send(server, id, ReplayMessage(ProtocolSnapshotId(snapshotId.value)))
 
     private suspend fun DoRestart.restart() =
         send(server, id, RestartFrom(ProtocolSnapshotId(snapshotId.value), rerunCommands))

@@ -19,9 +19,9 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.integration
 import io.github.xlopec.tea.core.Update
 import io.github.xlopec.tea.core.command
 import io.github.xlopec.tea.core.noCommand
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoReplayMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoResume
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.DoStoreSettings
@@ -102,9 +102,10 @@ private fun State.onApplyMessage(
     message: ApplyMessage,
     server: Server,
 ): Update<State, Command> {
-    val m = messageFor(message) ?: return noCommand()
+    // snapshots without a message have nothing to replay
+    if (messageFor(message) == null) return noCommand()
 
-    return command(DoApplyMessage(message.componentId, m, server))
+    return command(DoReplayMessage(message.componentId, message.snapshotId, server))
 }
 
 private fun State.onRemoveSnapshots(
