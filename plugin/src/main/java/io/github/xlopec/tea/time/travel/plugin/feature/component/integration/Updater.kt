@@ -56,7 +56,7 @@ fun State.onUpdateForComponentMessage(
         message is RemoveAllSnapshots -> onRemoveSnapshots(message.componentId)
         message is RemoveComponent -> onRemoveComponent(message)
         message is SelectComponent -> onSelectComponent(message.id)
-        message is ApplyMessage && server is Server -> onApplyMessage(message, server)
+        message is ReplaySnapshotMessage && server is Server -> onReplaySnapshotMessage(message, server)
         message is UpdateFilter -> onUpdateFilter(message)
         message is TimeTravelMessage -> onTimeTravel(message)
         else -> onUnhandledMessage(message)
@@ -89,8 +89,8 @@ private fun State.onTimeTravel(
     })
 }
 
-private fun State.onApplyMessage(
-    message: ApplyMessage,
+private fun State.onReplaySnapshotMessage(
+    message: ReplaySnapshotMessage,
     server: Server,
 ): Update<State, Command> {
     // snapshots without a message have nothing to replay
@@ -124,5 +124,5 @@ private fun State.onUpdateFilter(
     debugger(debugger.updateFilter(message.id, message.input, message.ignoreCase, message.option)).noCommand()
 
 private fun State.messageFor(
-    message: ApplyMessage,
+    message: ReplaySnapshotMessage,
 ) = snapshot(message.componentId, message.snapshotId).message

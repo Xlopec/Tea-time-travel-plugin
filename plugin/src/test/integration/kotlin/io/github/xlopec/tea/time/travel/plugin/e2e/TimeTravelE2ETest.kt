@@ -4,9 +4,9 @@ import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.core.Initializer
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestNotificationResolver
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestStorageResolver
-import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveComponent
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.NotificationResolver
@@ -32,6 +32,9 @@ import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import java.net.ServerSocket
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,9 +50,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Test
-import java.net.ServerSocket
-import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.seconds
 
 // Runs a real debuggable app (src/e2eApp) in its own JVM against the real plugin over a websocket.
 // Assertions are about user-visible behaviour, so they must survive changes of the underlying protocol
@@ -97,7 +97,7 @@ internal class TimeTravelE2ETest {
         app.add(2)
         val added = awaitComponent { it.snapshots.size == 2 }.snapshots.last()
 
-        pluginInput.emit(ApplyMessage(AppId, added.meta.id))
+        pluginInput.emit(ReplaySnapshotMessage(AppId, added.meta.id))
 
         app.awaitState(4)
         assertEquals(counter(4), awaitComponent { it.snapshots.size == 3 }.state)
@@ -146,7 +146,7 @@ internal class TimeTravelE2ETest {
         pluginInput.emit(PreviewSnapshot(AppId, first.meta.id))
         app.awaitState(1)
 
-        pluginInput.emit(ApplyMessage(AppId, second.meta.id))
+        pluginInput.emit(ReplaySnapshotMessage(AppId, second.meta.id))
 
         app.awaitState(5)
         assertEquals(counter(5), awaitComponent { it.snapshots.size == 4 && it.previewing == null }.state)

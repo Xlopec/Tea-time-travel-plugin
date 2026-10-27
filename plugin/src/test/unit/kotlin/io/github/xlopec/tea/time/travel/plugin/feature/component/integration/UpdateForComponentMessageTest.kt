@@ -53,17 +53,17 @@ import io.github.xlopec.tea.time.travel.plugin.model.toInt
 import io.github.xlopec.tea.time.travel.plugin.model.toPInt
 import io.github.xlopec.tea.time.travel.plugin.util.map
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toPersistentList
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 internal class UpdateForComponentMessageTest {
@@ -200,7 +200,7 @@ internal class UpdateForComponentMessageTest {
     }
 
     @Test
-    fun `when apply message and plugin state is Started then plugin asks to replay that snapshot message`() {
+    fun `when replay a snapshot message and plugin state is Started then plugin asks to replay that snapshot message`() {
 
         val componentId = ComponentId("a")
         val snapshotId = RandomSnapshotId()
@@ -216,8 +216,8 @@ internal class UpdateForComponentMessageTest {
             )
         )
 
-        ApplyMessage(componentId, snapshotId)
-        val (state, commands) = initialState.onUpdateForComponentMessage(ApplyMessage(componentId, snapshotId))
+        ReplaySnapshotMessage(componentId, snapshotId)
+        val (state, commands) = initialState.onUpdateForComponentMessage(ReplaySnapshotMessage(componentId, snapshotId))
 
         assertSame(initialState, state)
         assertEquals(setOf(DoReplayMessage(componentId, snapshotId, StartedTestServerStub)), commands)

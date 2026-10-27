@@ -41,9 +41,9 @@ value class RemoveAllSnapshots(
     val componentId: ComponentId
 ) : ComponentMessage
 
-data class ApplyMessage(
+internal data class ReplaySnapshotMessage(
     val componentId: ComponentId,
-    val snapshotId: SnapshotId
+    val snapshotId: SnapshotId,
 ) : ComponentMessage
 
 @JvmInline

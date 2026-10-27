@@ -18,8 +18,8 @@ import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
 import io.github.xlopec.tea.time.travel.plugin.data.TestUserValue
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.environment.TestPlatform
-import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
@@ -35,11 +35,11 @@ import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
 import io.github.xlopec.tea.time.travel.plugin.util.invoke
 import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
+import kotlin.test.assertEquals
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Rule
 import org.junit.Test
-import kotlin.test.assertEquals
 
 class TimeTravelActionsTests {
 
@@ -81,7 +81,7 @@ class TimeTravelActionsTests {
 
         pick("Replay message")
 
-        assertEquals(ApplyMessage(TestComponentId1, TestSnapshotId1), messages.last())
+        assertEquals(ReplaySnapshotMessage(TestComponentId1, TestSnapshotId1), messages.last())
     }
 
     @Test

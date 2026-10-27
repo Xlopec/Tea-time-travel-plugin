@@ -348,7 +348,6 @@
     <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:( frame: Frame.Text, events: MutableSharedFlow&lt;Message>, gson: Gson )</ID>
     <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:( id: ComponentId, meta: SnapshotMeta )</ID>
     <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:( remoteCall: RemoteCall, gson: Gson )</ID>
-    <ID>TrailingCommaOnDeclarationSite:Message.kt:ApplyMessage$( val componentId: ComponentId, val snapshotId: SnapshotId )</ID>
     <ID>TrailingCommaOnDeclarationSite:Message.kt:ApplyState$( val componentId: ComponentId, val snapshotId: SnapshotId )</ID>
     <ID>TrailingCommaOnDeclarationSite:Message.kt:ComponentImportSuccess$( val from: File, val sessionState: DebuggableComponent )</ID>
     <ID>TrailingCommaOnDeclarationSite:Message.kt:ExportSessions$( val ids: Collection&lt;ComponentId>, val dir: File )</ID>
@@ -457,7 +456,6 @@
     <ID>UndocumentedPublicClass:Input.kt:Input&lt;out E, out V></ID>
     <ID>UndocumentedPublicClass:KtorServer.kt:KtorServer : Server</ID>
     <ID>UndocumentedPublicClass:Message.kt:AppendSnapshot : NotificationMessage</ID>
-    <ID>UndocumentedPublicClass:Message.kt:ApplyMessage : ComponentMessage</ID>
     <ID>UndocumentedPublicClass:Message.kt:ApplyState : ComponentMessage</ID>
     <ID>UndocumentedPublicClass:Message.kt:ComponentAttached : NotificationMessage</ID>
     <ID>UndocumentedPublicClass:Message.kt:ComponentExportFailure : ComponentExportResult</ID>
@@ -674,8 +672,6 @@
     <ID>UndocumentedPublicProperty:Message.kt:AppendSnapshot$val meta: SnapshotMeta</ID>
     <ID>UndocumentedPublicProperty:Message.kt:AppendSnapshot$val newState: Value</ID>
     <ID>UndocumentedPublicProperty:Message.kt:AppendSnapshot$val oldState: Value</ID>
-    <ID>UndocumentedPublicProperty:Message.kt:ApplyMessage$val componentId: ComponentId</ID>
-    <ID>UndocumentedPublicProperty:Message.kt:ApplyMessage$val snapshotId: SnapshotId</ID>
     <ID>UndocumentedPublicProperty:Message.kt:ApplyState$val componentId: ComponentId</ID>
     <ID>UndocumentedPublicProperty:Message.kt:ApplyState$val snapshotId: SnapshotId</ID>
     <ID>UndocumentedPublicProperty:Message.kt:ComponentAttached$val commands: CollectionWrapper</ID>

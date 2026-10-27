@@ -3,10 +3,10 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.intellij.icons.AllIcons
-import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveAllSnapshots
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveSnapshots
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.integration.Platform
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
@@ -64,7 +64,7 @@ internal fun snapshotActionItems(
                 handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = true))
             },
         )
-        add(PopupItem("Replay message") { handler(ApplyMessage(componentId, snapshotId)) })
+        add(PopupItem("Replay message") { handler(ReplaySnapshotMessage(componentId, snapshotId)) })
     }
 }
 
