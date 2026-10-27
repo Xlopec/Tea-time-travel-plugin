@@ -46,6 +46,8 @@ class TimeTravelActionsTests {
     @get:Rule
     val rule = createComposeRule()
 
+    private val platform = TestPlatform()
+
     @Test
     fun `when user previews a snapshot then plugin asks the app to preview it`() = rule {
         val messages = setComponent()
@@ -88,9 +90,7 @@ class TimeTravelActionsTests {
 
         onNodeWithTag(Tag(TestMeta)).performMouseInput { rightClick() }
 
-        onNodeWithText("Delete").assertExists()
-        onNodeWithText("Preview in app").assertDoesNotExist()
-        onNodeWithText("Replay message").assertDoesNotExist()
+        assertEquals(listOf("Delete all", "Delete"), platform.popups.last().map(PopupItem::text))
     }
 
     @Test
@@ -124,7 +124,7 @@ class TimeTravelActionsTests {
         action: String,
     ) {
         onNodeWithTag(Tag(TestMeta)).performMouseInput { rightClick() }
-        onNodeWithText(action).performClick()
+        platform.popups.last().single { item -> item.text == action }.onClick()
         awaitIdle()
     }
 
@@ -134,7 +134,7 @@ class TimeTravelActionsTests {
         val messages = mutableListOf<Message>()
 
         setTestContent {
-            CompositionLocalProvider(LocalPlatform provides TestPlatform()) {
+            CompositionLocalProvider(LocalPlatform provides platform) {
                 Component(state, state.debugger.components.getValue(TestComponentId1), messages::add)
             }
         }

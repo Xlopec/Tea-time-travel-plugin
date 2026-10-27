@@ -76,11 +76,10 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.stringValue
+import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
 import io.github.xlopec.tea.time.travel.plugin.util.clickable
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Icon
-import org.jetbrains.jewel.ui.component.MenuScope
-import org.jetbrains.jewel.ui.component.PopupMenu
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.icon.IconKey
 import org.jetbrains.jewel.ui.icons.AllIconsKeys
@@ -101,11 +100,11 @@ internal val LocalInitialExpandState = compositionLocalOf { false }
 private val LocalTreeFormatter = compositionLocalOf<TreeFormatter> { error("TreeFormatter wasn't provided") }
 
 @Composable
-fun Tree(
+internal fun Tree(
     modifier: Modifier = Modifier,
     root: Value,
     formatter: TreeFormatter,
-    valuePopupContent: MenuScope.(Value) -> Unit,
+    valuePopupItems: (Value) -> List<PopupItem>,
 ) {
     Box(
         modifier = modifier
@@ -120,7 +119,7 @@ fun Tree(
                     style = JewelTheme.defaultTextStyle.copy(fontWeight = FontWeight.SemiBold),
                     text = "State"
                 )
-                SubTree(root, 0, formatter(root), selection, valuePopupContent)
+                SubTree(root, 0, formatter(root), selection, valuePopupItems)
             }
         }
 
@@ -132,12 +131,12 @@ fun Tree(
 }
 
 @Composable
-fun Tree(
+internal fun Tree(
     modifier: Modifier = Modifier,
     roots: List<FilteredSnapshot>,
     formatter: TreeFormatter,
-    valuePopupContent: MenuScope.(Value) -> Unit,
-    snapshotPopupContent: MenuScope.(FilteredSnapshot) -> Unit,
+    valuePopupItems: (Value) -> List<PopupItem>,
+    snapshotPopupItems: (FilteredSnapshot) -> List<PopupItem>,
     onSnapshotSelected: (FilteredSnapshot) -> Unit = {},
     previewing: SnapshotId? = null,
 ) {
@@ -160,8 +159,8 @@ fun Tree(
                         root,
                         root.meta.id == previewing,
                         selection,
-                        valuePopupContent,
-                        snapshotPopupContent,
+                        valuePopupItems,
+                        snapshotPopupItems,
                         onSnapshotSelected,
                     )
                 }
@@ -183,7 +182,7 @@ private fun SubTree(
     level: Int,
     text: String,
     state: TreeSelectionState,
-    valuePopupContent: MenuScope.(Value) -> Unit,
+    valuePopupItems: (Value) -> List<PopupItem>,
 ) = when (value) {
     is StringWrapper, is CharWrapper, is NumberWrapper, is BooleanWrapper, Null -> LeafNode(
         modifier = Modifier.fillMaxWidth().testTag(Tag(value)),
@@ -192,11 +191,11 @@ private fun SubTree(
         icon = AllIconsKeys.Nodes.Property,
         node = value,
         state = state,
-        popupContent = { valuePopupContent(value) }
+        popupItems = { valuePopupItems(value) },
     )
 
-    is CollectionWrapper -> CollectionSubTree(value, level, text, state, valuePopupContent)
-    is Ref -> ReferenceSubTree(level, text, value, state, valuePopupContent)
+    is CollectionWrapper -> CollectionSubTree(value, level, text, state, valuePopupItems)
+    is Ref -> ReferenceSubTree(level, text, value, state, valuePopupItems)
 }
 
 @Composable
@@ -204,8 +203,8 @@ private fun SnapshotSubTree(
     snapshot: FilteredSnapshot,
     isPreviewed: Boolean,
     state: TreeSelectionState,
-    valuePopupContent: MenuScope.(Value) -> Unit,
-    snapshotPopupContent: MenuScope.(FilteredSnapshot) -> Unit,
+    valuePopupItems: (Value) -> List<PopupItem>,
+    snapshotPopupItems: (FilteredSnapshot) -> List<PopupItem>,
     onSnapshotSelected: (FilteredSnapshot) -> Unit,
 ) {
     val expanded = LocalInitialExpandState.current
@@ -223,7 +222,7 @@ private fun SnapshotSubTree(
             icon = icon,
             node = snapshot,
             state = state,
-            popupContent = { snapshotPopupContent(snapshot) },
+            popupItems = { snapshotPopupItems(snapshot) },
             onSelect = { onSnapshotSelected(snapshot) },
         )
     } else {
@@ -235,7 +234,7 @@ private fun SnapshotSubTree(
             node = snapshot,
             state = state,
             expandedState = expandState,
-            popupContent = { snapshotPopupContent(snapshot) },
+            popupItems = { snapshotPopupItems(snapshot) },
             onSelect = { onSnapshotSelected(snapshot) },
         )
     }
@@ -251,7 +250,7 @@ private fun SnapshotSubTree(
                 text = "Message"
             )
 
-            SubTree(snapshot.message, 1, formatter(snapshot.message), state, valuePopupContent)
+            SubTree(snapshot.message, 1, formatter(snapshot.message), state, valuePopupItems)
         }
 
         if (snapshot.state != null) {
@@ -261,7 +260,7 @@ private fun SnapshotSubTree(
                 text = "State"
             )
 
-            SubTree(snapshot.state, 1, formatter(snapshot.state), state, valuePopupContent)
+            SubTree(snapshot.state, 1, formatter(snapshot.state), state, valuePopupItems)
         }
 
         if (snapshot.commands != null) {
@@ -271,7 +270,7 @@ private fun SnapshotSubTree(
                 text = "Commands"
             )
 
-            SubTree(snapshot.commands, 1, formatter(snapshot.commands), state, valuePopupContent)
+            SubTree(snapshot.commands, 1, formatter(snapshot.commands), state, valuePopupItems)
         }
     }
 }
@@ -282,7 +281,7 @@ private fun ReferenceSubTree(
     text: String,
     ref: Ref,
     state: TreeSelectionState,
-    valuePopupContent: MenuScope.(Value) -> Unit,
+    valuePopupItems: (Value) -> List<PopupItem>,
 ) {
     if (ref.properties.isEmpty()) {
         LeafNode(
@@ -292,7 +291,7 @@ private fun ReferenceSubTree(
             icon = AllIconsKeys.Nodes.Class,
             node = ref,
             state = state,
-            popupContent = { valuePopupContent(ref) }
+            popupItems = { valuePopupItems(ref) },
         )
     } else {
         val expanded = LocalInitialExpandState.current
@@ -306,14 +305,14 @@ private fun ReferenceSubTree(
             node = ref,
             state = state,
             expandedState = expandState,
-            popupContent = { valuePopupContent(ref) }
+            popupItems = { valuePopupItems(ref) },
         )
 
         if (expandState.value) {
             val formatter = LocalTreeFormatter.current
 
             ref.properties.forEach {
-                SubTree(it.v, level + 1, "${it.name}=${formatter(it.v)}", state, valuePopupContent)
+                SubTree(it.v, level + 1, "${it.name}=${formatter(it.v)}", state, valuePopupItems)
             }
         }
     }
@@ -325,7 +324,7 @@ private fun CollectionSubTree(
     level: Int,
     text: String,
     state: TreeSelectionState,
-    valuePopupContent: MenuScope.(Value) -> Unit,
+    valuePopupItems: (Value) -> List<PopupItem>,
 ) {
     if (collection.items.isEmpty()) {
         LeafNode(
@@ -335,7 +334,7 @@ private fun CollectionSubTree(
             icon = AllIconsKeys.Nodes.Property,
             node = collection,
             state = state,
-            popupContent = { valuePopupContent(collection) }
+            popupItems = { valuePopupItems(collection) },
         )
     } else {
         val expanded = LocalInitialExpandState.current
@@ -349,14 +348,14 @@ private fun CollectionSubTree(
             node = collection,
             state = state,
             expandedState = expandState,
-            popupContent = { valuePopupContent(collection) }
+            popupItems = { valuePopupItems(collection) },
         )
 
         if (expandState.value) {
             val formatter = LocalTreeFormatter.current
 
             collection.items.forEachIndexed { index, value ->
-                SubTree(value, level + 1, "[$index] = ${formatter(value)}", state, valuePopupContent)
+                SubTree(value, level + 1, "[$index] = ${formatter(value)}", state, valuePopupItems)
             }
         }
     }
@@ -369,33 +368,25 @@ private fun LeafNode(
     icon: IconKey,
     node: Any,
     state: TreeSelectionState,
-    popupContent: MenuScope.() -> Unit,
+    popupItems: () -> List<PopupItem>,
     modifier: Modifier = Modifier,
     onSelect: () -> Unit = {},
 ) {
+    val platform = LocalPlatform.current
+
     BoxWithConstraints(modifier = modifier) {
-        val showPopup = remember { mutableStateOf(false) }
-
-        if (showPopup.value) {
-            PopupMenu(
-                onDismissRequest = { showPopup.value = false; true },
-                horizontalAlignment = Alignment.Start,
-                content = popupContent
-            )
-        }
-
         TreeRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .selected(state.value === node)
                 .indentLevel(level)
                 // TODO: should handle both left and right clicks
-                .clickable { _, upOffset ->
+                .clickable { event ->
                     state.value = node
                     onSelect()
 
                     if (isSecondaryPressed) {
-                        showPopup.value = true
+                        platform.showPopup(popupItems(), event)
                     }
                 },
             text = text,
@@ -413,32 +404,24 @@ private fun ExpandableNode(
     node: Any,
     state: TreeSelectionState,
     expandedState: MutableState<Boolean>,
-    popupContent: MenuScope.() -> Unit,
+    popupItems: () -> List<PopupItem>,
     modifier: Modifier = Modifier,
     onSelect: () -> Unit = {},
 ) {
-    val showPopup = remember { mutableStateOf(false) }
-
-    if (showPopup.value) {
-        PopupMenu(
-            onDismissRequest = { showPopup.value = false; true },
-            horizontalAlignment = Alignment.Start,
-            content = popupContent
-        )
-    }
+    val platform = LocalPlatform.current
 
     TreeRow(
         modifier = modifier
             .selected(state.value === node)
             .indentLevel(level)
-            .clickable { _, upOffset ->
+            .clickable { event ->
                 state.value = node
                 onSelect()
 
                 if (isPrimaryPressed) {
                     expandedState.value = !expandedState.value
                 } else if (isSecondaryPressed) {
-                    showPopup.value = true
+                    platform.showPopup(popupItems(), event)
                 }
             },
         text = text,

@@ -37,7 +37,7 @@ private fun ValueTreePreviewExpandedShort() {
             Tree(
                 root = PreviewTreeRoot,
                 formatter = ::toReadableStringShort,
-                valuePopupContent = {}
+                valuePopupItems = { listOf() },
             )
         }
     }
@@ -53,7 +53,7 @@ private fun ValueTreePreviewExpandedLong() {
             Tree(
                 root = PreviewTreeRoot,
                 formatter = ::toReadableStringLong,
-                valuePopupContent = {}
+                valuePopupItems = { listOf() },
             )
         }
     }

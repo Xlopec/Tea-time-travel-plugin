@@ -1,13 +1,18 @@
 package io.github.xlopec.tea.time.travel.plugin.environment
 
+import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.PopupItem
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.ExportSessions
 import io.github.xlopec.tea.time.travel.plugin.integration.Platform
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import java.awt.event.MouseEvent
 import java.io.File
 import kotlinx.collections.immutable.ImmutableSet
 
-class TestPlatform : Platform {
+internal class TestPlatform : Platform {
+
+    // every popup shown, newest last
+    val popups = mutableListOf<List<PopupItem>>()
 
     override suspend fun chooseSessionFile(): File {
         TODO("Not yet implemented")
@@ -19,6 +24,13 @@ class TestPlatform : Platform {
 
     override fun navigateToSources(type: Type) {
         TODO("Not yet implemented")
+    }
+
+    override fun showPopup(
+        items: List<PopupItem>,
+        event: MouseEvent?,
+    ) {
+        popups += items
     }
 
     override fun navigateToSettings() {

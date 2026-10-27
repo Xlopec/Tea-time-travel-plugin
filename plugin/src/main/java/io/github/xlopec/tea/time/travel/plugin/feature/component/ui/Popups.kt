@@ -2,6 +2,7 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import com.intellij.icons.AllIcons
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveAllSnapshots
@@ -16,109 +17,61 @@ import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
-import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
-import org.jetbrains.jewel.ui.component.MenuScope
-import org.jetbrains.jewel.ui.component.Text
-import org.jetbrains.jewel.ui.icons.AllIconsKeys
+import javax.swing.Icon
 
-data class PopupDependencies(
+internal data class PopupDependencies(
     val formatter: TreeFormatter,
     val clipboardManager: ClipboardManager,
     val platform: Platform,
 )
 
-fun MenuScope.valuePopup(
+// an item of a native popup, Compose popups would render beneath Swing panels such as the state tree
+internal data class PopupItem(
+    val text: String,
+    val icon: Icon? = null,
+    val onClick: () -> Unit,
+)
+
+internal fun valuePopup(
     value: Value,
     dependencies: PopupDependencies,
-) {
-    when (value) {
-        is CollectionWrapper -> copyActionItem(AnnotatedString(dependencies.formatter(value)), dependencies)
-        is Ref -> refActionItems(value.type, dependencies)
-        Null, is BooleanWrapper, is CharWrapper, is NumberWrapper, is StringWrapper -> leafActionItems(value, dependencies)
-    }
+): List<PopupItem> = when (value) {
+    is CollectionWrapper -> listOf(copyItem(dependencies.formatter(value), dependencies))
+    is Ref -> listOf(
+        copyItem(value.type.name, dependencies),
+        PopupItem("Jump to sources", AllIcons.Nodes.Class) { dependencies.platform.navigateToSources(value.type) },
+    )
+    Null, is BooleanWrapper, is CharWrapper, is NumberWrapper, is StringWrapper ->
+        listOfNotNull(value.clipboardValue?.let { clipboard -> copyItem(clipboard, dependencies) })
 }
 
-fun MenuScope.snapshotActionItems(
+internal fun snapshotActionItems(
     componentId: ComponentId,
     snapshotId: SnapshotId,
     serverStarted: Boolean,
     handler: MessageHandler,
-) {
-    selectableItem(
-        selected = false,
-        iconKey = AllIconsKeys.General.Remove,
-        onClick = { handler(RemoveAllSnapshots(componentId)) }
-    ) {
-        Text(text = "Delete all")
-    }
-
-    selectableItem(
-        selected = false,
-        iconKey = AllIconsKeys.General.Remove,
-        onClick = { handler(RemoveSnapshots(componentId, snapshotId)) }
-    ) {
-        Text(text = "Delete")
-    }
+): List<PopupItem> = buildList {
+    add(PopupItem("Delete all", AllIcons.General.Remove) { handler(RemoveAllSnapshots(componentId)) })
+    add(PopupItem("Delete", AllIcons.General.Remove) { handler(RemoveSnapshots(componentId, snapshotId)) })
 
     if (serverStarted) {
-        actionItem("Preview in app") { handler(PreviewSnapshot(componentId, snapshotId)) }
-        actionItem("Restart from here") { handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = false)) }
-        actionItem("Restart from here and re-run commands") {
-            handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = true))
-        }
-        actionItem("Replay message") { handler(ApplyMessage(componentId, snapshotId)) }
+        add(PopupItem("Preview in app") { handler(PreviewSnapshot(componentId, snapshotId)) })
+        add(PopupItem("Restart from here") { handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = false)) })
+        add(
+            PopupItem("Restart from here and re-run commands") {
+                handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = true))
+            },
+        )
+        add(PopupItem("Replay message") { handler(ApplyMessage(componentId, snapshotId)) })
     }
 }
 
-private fun MenuScope.actionItem(
-    text: String,
-    onClick: () -> Unit,
-) {
-    selectableItem(selected = false, iconKey = null, onClick = onClick) {
-        Text(text = text)
-    }
-}
-
-private fun MenuScope.leafActionItems(
-    value: Value,
+private fun copyItem(
+    clipboard: String,
     dependencies: PopupDependencies,
-) {
-    val clipboardValue = value.clipboardValue
-
-    if (clipboardValue != null) {
-        copyActionItem(AnnotatedString(clipboardValue), dependencies)
-    }
-}
-
-private fun MenuScope.copyActionItem(
-    clipboard: AnnotatedString,
-    dependencies: PopupDependencies,
-) {
-    selectableItem(
-        selected = false,
-        iconKey = AllIconsKeys.General.Copy,
-        onClick = { dependencies.clipboardManager.setText(clipboard) },
-    ) {
-        Text("Copy value")
-    }
-}
-
-private fun MenuScope.refActionItems(
-    type: Type,
-    dependencies: PopupDependencies,
-) {
-    copyActionItem(AnnotatedString(type.name), dependencies)
-
-    selectableItem(
-        selected = false,
-        iconKey = AllIconsKeys.Nodes.Class,
-        onClick = { dependencies.platform.navigateToSources(type) },
-    ) {
-        Text("Jump to sources")
-    }
-}
+) = PopupItem("Copy value", AllIcons.Actions.Copy) { dependencies.clipboardManager.setText(AnnotatedString(clipboard)) }
 
 private val Value.clipboardValue: String?
     get() = when (this) {

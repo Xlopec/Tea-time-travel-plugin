@@ -1,5 +1,7 @@
 package io.github.xlopec.tea.time.travel.plugin.integration
 
+import com.intellij.ide.DataManager
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -7,27 +9,32 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.PsiNavigateUtil
 import com.intellij.util.concurrency.AppExecutorUtil
+import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.PopupItem
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.PluginSettings
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.ExportSessions
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.util.chooseFile
 import io.github.xlopec.tea.time.travel.plugin.util.javaPsiFacade
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import java.awt.event.MouseEvent
 import java.io.File
 import java.util.concurrent.CancellationException
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-interface Platform {
+internal interface Platform {
 
     suspend fun chooseSessionFile(): File
 
@@ -39,10 +46,15 @@ interface Platform {
         type: Type
     )
 
+    fun showPopup(
+        items: List<PopupItem>,
+        event: MouseEvent?,
+    )
+
     fun navigateToSettings()
 }
 
-fun Platform(
+internal fun Platform(
     project: Project,
     logger: Logger,
 ): Platform = PlatformImpl(project, logger)
@@ -83,6 +95,25 @@ private class PlatformImpl(
             .submit(AppExecutorUtil.getAppExecutorService())
             .onError { th -> if (th !is CancellationException) logger.warn("Can't find sources of $type", th) }
     }
+    override fun showPopup(
+        items: List<PopupItem>,
+        event: MouseEvent?,
+    ) {
+        if (event == null) return
+
+        val actions = items.map { item -> DumbAwareAction.create(item.text, item.icon) { item.onClick() } }
+
+        JBPopupFactory.getInstance()
+            .createActionGroupPopup(
+                null,
+                DefaultActionGroup(actions),
+                DataManager.getInstance().getDataContext(event.component),
+                JBPopupFactory.ActionSelectionAid.SPEEDSEARCH,
+                false,
+            )
+            .show(RelativePoint(event))
+    }
+
     override fun navigateToSettings() = ApplicationManager.getApplication().invokeLater {
         ShowSettingsUtil.getInstance().showSettingsDialog(project, PluginSettings::class.java)
     }

@@ -86,8 +86,8 @@ internal fun Component(
                     modifier = Modifier.fillMaxSize().border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
                     roots = component.filteredSnapshots,
                     formatter = formatter,
-                    valuePopupContent = { valuePopup(it, dependencies) },
-                    snapshotPopupContent = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) },
+                    valuePopupItems = { valuePopup(it, dependencies) },
+                    snapshotPopupItems = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) },
                     onSnapshotSelected = { selectedSnapshotId = it.meta.id },
                     previewing = component.previewing,
                 )
@@ -101,7 +101,7 @@ internal fun Component(
                         modifier = Modifier.fillMaxSize().border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
                         root = component.state,
                         formatter = formatter,
-                        valuePopupContent = { valuePopup(it, dependencies) }
+                        valuePopupItems = { valuePopup(it, dependencies) },
                     )
                 } else {
                     // no selection - follow the latest state, so each update highlights what has changed
