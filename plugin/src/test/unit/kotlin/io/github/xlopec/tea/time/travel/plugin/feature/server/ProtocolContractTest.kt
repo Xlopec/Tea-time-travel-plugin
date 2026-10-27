@@ -27,6 +27,8 @@ import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ApplyState
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
+import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
@@ -121,6 +123,13 @@ internal class ProtocolContractTest {
         server(TestComponentId, ApplyMessage(add("3").toJsonElement()))
 
         assertEquals(fixtureTree("apply-message.json"), receiveTree())
+    }
+
+    @Test
+    fun `server encodes replay message packet the way the client expects`() = exchange { server, _ ->
+        server(TestComponentId, ReplayMessage(ProtocolSnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000b"))))
+
+        assertEquals(fixtureTree("replay-message.json"), receiveTree())
     }
 
     @Test
