@@ -26,7 +26,6 @@
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( "screens", CollectionWrapper( listOf( Ref( Type.of("com.max.weatherviewer.screens.feed.FeedLoading"), setOf( Property( "id", StringWrapper("6b1ece05-eefb-44fe-9313-892eb000f0ee") ), Property( "criteria", Ref( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) ) ) ) ) ) ) )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Id(Uuid.random()), Name("John"), listOf( Photo("https://www.google.com") ), Avatar("https://www.google.com") )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Id(Uuid.random()), Name("John"), listOf() )</ID>
-    <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( NotifyClient( Uuid.random(), ComponentId("test"), ApplyMessage(toJsonTree(user)) ) )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Photo("https://www.google.com") )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Property( "id", StringWrapper("6b1ece05-eefb-44fe-9313-892eb000f0ee") ), Property( "criteria", Ref( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) ) ) )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Property( "screens", CollectionWrapper( listOf( Ref( Type.of("com.max.weatherviewer.screens.feed.FeedLoading"), setOf( Property( "id", StringWrapper("6b1ece05-eefb-44fe-9313-892eb000f0ee") ), Property( "criteria", Ref( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) ) ) ) ) ) ) ) )</ID>
@@ -35,7 +34,6 @@
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Type.of("com.max.weatherviewer.app.State"), setOf( Property( "screens", CollectionWrapper( listOf( Ref( Type.of("com.max.weatherviewer.screens.feed.FeedLoading"), setOf( Property( "id", StringWrapper("6b1ece05-eefb-44fe-9313-892eb000f0ee") ), Property( "criteria", Ref( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) ) ) ) ) ) ) ) ) )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Type.of("com.max.weatherviewer.screens.feed.FeedLoading"), setOf( Property( "id", StringWrapper("6b1ece05-eefb-44fe-9313-892eb000f0ee") ), Property( "criteria", Ref( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) ) ) ) )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) )</ID>
-    <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( Uuid.random(), ComponentId("test"), ApplyMessage(toJsonTree(user)) )</ID>
     <ID>TrailingCommaOnCallSite:ClientMessageSerializationTest.kt:ClientMessageSerializationTest$( listOf( Ref( Type.of("com.max.weatherviewer.screens.feed.FeedLoading"), setOf( Property( "id", StringWrapper("6b1ece05-eefb-44fe-9313-892eb000f0ee") ), Property( "criteria", Ref( Type.of("com.max.weatherviewer.screens.feed.LoadCriteria\$Query"), setOf(Property("query", StringWrapper("android"))) ) ) ) ) ) )</ID>
     <ID>TrailingCommaOnCallSite:CollectionExtensionsTest.kt:CollectionExtensionsTest$( 263, 110, 109, 156, 158, 161, 166, 170, 176, 186, 150, 189, 194, 197, 199, 204, 176, 186, 150, 189, 194, 197, 199, 204 )</ID>
     <ID>TrailingCommaOnCallSite:Component.kt:( modifier = Modifier.fillMaxSize().border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color), root = component.state, formatter = formatter, valuePopupContent = { valuePopup(it, dependencies) } )</ID>
@@ -294,7 +292,6 @@
     <ID>TrailingCommaOnDeclarationSite:CollectionExtensions.kt:DiffCallback$( oldItem: T1, newItem: T2 )</ID>
     <ID>TrailingCommaOnDeclarationSite:CollectionExtensions.kt:UpdateCallback$( item: T1, index: Int )</ID>
     <ID>TrailingCommaOnDeclarationSite:CollectionExtensions.kt:UpdateCallback$( oldItem: T1, oldIndex: Int, newItem: T2, newIndex: Int )</ID>
-    <ID>TrailingCommaOnDeclarationSite:Command.kt:DoApplyMessage$( val id: ComponentId, val command: Value, val server: Server )</ID>
     <ID>TrailingCommaOnDeclarationSite:Command.kt:DoApplyState$( val id: ComponentId, val state: Value, val server: Server )</ID>
     <ID>TrailingCommaOnDeclarationSite:Command.kt:DoNotifyOperationException$( val exception: PluginException, val operation: Command?, val description: String? )</ID>
     <ID>TrailingCommaOnDeclarationSite:Command.kt:DoStartServer$( val address: ServerAddress )</ID>
@@ -434,7 +431,6 @@
     <ID>UndocumentedPublicClass:CollectionExtensions.kt:DiffCallback&lt;in T1, in T2></ID>
     <ID>UndocumentedPublicClass:CollectionExtensions.kt:UpdateCallback&lt;in T1, in T2></ID>
     <ID>UndocumentedPublicClass:Command.kt:Command</ID>
-    <ID>UndocumentedPublicClass:Command.kt:DoApplyMessage : ServerCommand</ID>
     <ID>UndocumentedPublicClass:Command.kt:DoApplyState : ServerCommand</ID>
     <ID>UndocumentedPublicClass:Command.kt:DoNotifyComponentAttached : NotifyCommand</ID>
     <ID>UndocumentedPublicClass:Command.kt:DoNotifyFileOperationFailure : NotifyCommand</ID>
@@ -622,9 +618,6 @@
     <ID>UndocumentedPublicFunction:Version.kt:Stable.Companion$fun fromTag</ID>
     <ID>UndocumentedPublicFunction:Version.kt:fun Version.toVersionName: String</ID>
     <ID>UndocumentedPublicFunction:Version.kt:fun Version: Version</ID>
-    <ID>UndocumentedPublicProperty:Command.kt:DoApplyMessage$val command: Value</ID>
-    <ID>UndocumentedPublicProperty:Command.kt:DoApplyMessage$val id: ComponentId</ID>
-    <ID>UndocumentedPublicProperty:Command.kt:DoApplyMessage$val server: Server</ID>
     <ID>UndocumentedPublicProperty:Command.kt:DoApplyState$val id: ComponentId</ID>
     <ID>UndocumentedPublicProperty:Command.kt:DoApplyState$val server: Server</ID>
     <ID>UndocumentedPublicProperty:Command.kt:DoApplyState$val state: Value</ID>
