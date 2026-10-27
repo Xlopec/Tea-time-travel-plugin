@@ -27,11 +27,16 @@ import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.data.times
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoResume
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.DoStoreSettings
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
@@ -161,6 +166,38 @@ internal class UpdateForComponentMessageTest {
 
         assertTrue(commands.isEmpty())
         assertEquals(StartedFromPairs(settings = ValidTestSettings, states = otherStates), state)
+    }
+
+    @Test
+    fun `when preview a snapshot and plugin state is Started then preview command is returned`() {
+        val initialState = StartedFromPairs(ValidTestSettings, ComponentDebugState(TestComponentId1))
+
+        val (state, commands) = initialState.onUpdateForComponentMessage(PreviewSnapshot(TestComponentId1, TestSnapshotId1))
+
+        assertSame(initialState, state)
+        assertEquals(setOf(DoPreview(TestComponentId1, TestSnapshotId1, StartedTestServerStub)), commands)
+    }
+
+    @Test
+    fun `when resume and plugin state is Started then resume command is returned`() {
+        val initialState = StartedFromPairs(ValidTestSettings, ComponentDebugState(TestComponentId1))
+
+        val (state, commands) = initialState.onUpdateForComponentMessage(ResumeLive(TestComponentId1))
+
+        assertSame(initialState, state)
+        assertEquals(setOf(DoResume(TestComponentId1, StartedTestServerStub)), commands)
+    }
+
+    @Test
+    fun `when restart from a snapshot and plugin state is Started then restart command is returned`() {
+        val initialState = StartedFromPairs(ValidTestSettings, ComponentDebugState(TestComponentId1))
+
+        val (state, commands) = initialState.onUpdateForComponentMessage(
+            RestartFromSnapshot(TestComponentId1, TestSnapshotId1, rerunCommands = true),
+        )
+
+        assertSame(initialState, state)
+        assertEquals(setOf(DoRestart(TestComponentId1, TestSnapshotId1, rerunCommands = true, StartedTestServerStub)), commands)
     }
 
     @Test

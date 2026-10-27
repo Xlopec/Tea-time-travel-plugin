@@ -21,6 +21,9 @@ import io.github.xlopec.tea.core.command
 import io.github.xlopec.tea.core.noCommand
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoResume
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.DoStoreSettings
 import io.github.xlopec.tea.time.travel.plugin.integration.Command
 import io.github.xlopec.tea.time.travel.plugin.integration.ComponentMessage
@@ -58,6 +61,7 @@ fun State.onUpdateForComponentMessage(
         message is ApplyMessage && server is Server -> onApplyMessage(message, server)
         message is ApplyState && server is Server -> onApplyState(message, server)
         message is UpdateFilter -> onUpdateFilter(message)
+        message is TimeTravelMessage -> onTimeTravel(message)
         else -> onUnhandledMessage(message)
     }
 }
@@ -75,6 +79,18 @@ private fun State.onUpdateServerSettings(
     message: UpdateServerSettings,
 ): Update<State, DoStoreSettings> =
     debugger(debugger.settings(message.host, message.port)) command { DoStoreSettings(debugger.settings) }
+
+private fun State.onTimeTravel(
+    message: TimeTravelMessage,
+): Update<State, Command> {
+    val server = server as? Server ?: return onUnhandledMessage(message)
+
+    return command(when (message) {
+        is PreviewSnapshot -> DoPreview(message.componentId, message.snapshotId, server)
+        is ResumeLive -> DoResume(message.componentId, server)
+        is RestartFromSnapshot -> DoRestart(message.componentId, message.snapshotId, message.rerunCommands, server)
+    })
+}
 
 private fun State.onApplyState(
     message: ApplyState,
