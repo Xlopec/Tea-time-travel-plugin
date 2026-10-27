@@ -6,6 +6,7 @@ import io.github.xlopec.tea.time.travel.plugin.integration.NotificationMessage
 import io.github.xlopec.tea.time.travel.plugin.integration.PluginException
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Server
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
@@ -57,6 +58,13 @@ internal data class Resumed(
 internal data class Restarted(
     val componentId: ComponentId,
     val snapshotId: SnapshotId,
+) : NotificationMessage
+
+// a component connected again and told its whole history
+internal data class ComponentSynced(
+    val componentId: ComponentId,
+    val snapshots: List<OriginalSnapshot>,
+    val previewing: SnapshotId?,
 ) : NotificationMessage
 
 data class ComponentAttached(

@@ -19,6 +19,7 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.Gson
+import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
@@ -27,6 +28,7 @@ import io.github.xlopec.tea.time.travel.gson.GsonNotifyComponentSnapshot
 import io.github.xlopec.tea.time.travel.gson.GsonNotifyServer
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.CursorMoved
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.Restarted
@@ -35,12 +37,14 @@ import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.plugin.integration.IncompatibleClientException
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.PacketDecodeException
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Server
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
+import io.github.xlopec.tea.time.travel.protocol.NotifyComponentSynced
 import io.github.xlopec.tea.time.travel.protocol.NotifyCursorMoved
 import io.github.xlopec.tea.time.travel.protocol.NotifyRestarted
 import io.github.xlopec.tea.time.travel.protocol.NotifyResumed
@@ -167,12 +171,14 @@ private suspend fun SendChannel<Frame>.processOutgoingCall(
 
 // Checked before decoding, a client speaking another protocol version may send packets the decoder can't read.
 // Clients that don't tell their version speak protocol v1
+// packets a component starts a session with, they tell the protocol version it talks
+private val VersionedPackets = setOf(NotifyComponentAttached::class.java.name, NotifyComponentSynced::class.java.name)
+
 private fun incompatibleClientOrNull(
     json: String,
 ): IncompatibleClientException? {
     val packet = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
-    val payload = packet.getAsJsonObject("payload")?.takeIf { it["@type"]?.asString == NotifyComponentAttached::class.java.name }
-        ?: return null
+    val payload = packet.getAsJsonObject("payload")?.takeIf { it["@type"]?.asString in VersionedPackets } ?: return null
     val version = payload["protocolVersion"]?.asInt ?: 1
 
     return if (version == ProtocolVersion) {
@@ -207,6 +213,7 @@ private suspend fun processIncomingFrame(
                 is NotifyCursorMoved -> events.emit(CursorMoved(packet.componentId, SnapshotId(message.id.value)))
                 is NotifyResumed -> events.emit(Resumed(packet.componentId, SnapshotId(message.id.value)))
                 is NotifyRestarted -> events.emit(Restarted(packet.componentId, SnapshotId(message.id.value)))
+                is NotifyComponentSynced -> events.emit(message.toNotification(packet.componentId))
             }
         } catch (e: Throwable) {
             events.emit(OperationException(PacketDecodeException("Couldn't decode client packet", e)))
@@ -223,6 +230,21 @@ private fun GsonNotifyComponentSnapshot.toNotification(
     oldState.asJsonObject.toValue(),
     newState.asJsonObject.toValue(),
     commands.toCollectionWrapper(),
+)
+
+private fun NotifyComponentSynced<JsonElement>.toNotification(
+    componentId: ComponentId,
+) = ComponentSynced(
+    componentId,
+    snapshots.map { snapshot ->
+        OriginalSnapshot(
+            SnapshotMeta(snapshot.id),
+            snapshot.message?.toValue(),
+            snapshot.state.toValue(),
+            snapshot.commands.toCollectionWrapper(),
+        )
+    },
+    previewing?.let { id -> SnapshotId(id.value) },
 )
 
 private fun GsonNotifyComponentAttached.toNotification(

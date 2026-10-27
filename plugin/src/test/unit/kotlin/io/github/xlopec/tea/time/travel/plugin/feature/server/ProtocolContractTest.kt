@@ -7,6 +7,7 @@ import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.CursorMoved
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.Restarted
@@ -18,6 +19,7 @@ import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Null
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Property
 import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
@@ -95,6 +97,32 @@ internal class ProtocolContractTest {
         assertEquals(contractState(counter = "0", last = Reset), event.oldState)
         assertEquals(contractState(counter = "2", last = add("2")), event.newState)
         assertEquals(CollectionWrapper(command("update")), event.commands)
+    }
+
+    @Test
+    fun `server decodes synced packet sent by the client`() = exchange { _, events ->
+        send(Frame.Text(fixture("synced.json")))
+
+        val event = events.first()
+
+        assertIs<ComponentSynced>(event, "unexpected event $event")
+        assertEquals(TestComponentId, event.componentId)
+        assertEquals(
+            listOf("00000000-0000-0000-0000-00000000000a", "00000000-0000-0000-0000-00000000000b").map { SnapshotId(Uuid.parse(it)) },
+            event.snapshots.map { snapshot -> snapshot.meta.id },
+        )
+        assertEquals(listOf(null, add("2")), event.snapshots.map(OriginalSnapshot::message))
+        assertEquals(listOf(contractState(counter = "0", last = Reset), contractState(counter = "2", last = add("2"))), event.snapshots.map(OriginalSnapshot::state))
+        assertEquals(listOf(CollectionWrapper(command("init")), CollectionWrapper(command("update"))), event.snapshots.map(OriginalSnapshot::commands))
+        assertEquals(SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000a")), event.previewing)
+    }
+
+    @Test
+    fun `server rejects a client syncing in another protocol version`() = exchange { _, events ->
+        send(Frame.Text(fixture("synced.json") { payload -> payload.addProperty("protocolVersion", 1) }))
+
+        assertProtocolMismatch(events.first())
+        assertNull(incoming.receiveCatching().getOrNull(), "server must close the connection")
     }
 
     @Test
