@@ -39,6 +39,8 @@ import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
 import io.github.xlopec.tea.time.travel.protocol.NotifyCursorMoved
+import io.github.xlopec.tea.time.travel.protocol.NotifyRestarted
+import io.github.xlopec.tea.time.travel.protocol.NotifyResumed
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
 import io.github.xlopec.tea.time.travel.protocol.ProtocolVersion
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
@@ -200,7 +202,7 @@ private suspend fun processIncomingFrame(
                 )
 
                 // the plugin doesn't track components' history cursors yet
-                is NotifyCursorMoved -> Unit
+                is NotifyCursorMoved, is NotifyResumed, is NotifyRestarted -> Unit
             }
         } catch (e: Throwable) {
             events.emit(OperationException(PacketDecodeException("Couldn't decode client packet", e)))
