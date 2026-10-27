@@ -73,6 +73,17 @@ sourceSets {
             setSrcDirs(listOf("src/test/integration/kotlin", "src/test/unit/kotlin"))
         }
     }
+
+    // debuggable app for e2e tests, it runs in its own JVM because the IDE pins coroutines and ktor
+    // versions the tea-time-travel client isn't binary compatible with
+    create("e2eApp")
+}
+
+tasks.test {
+    val e2eAppClasspath = sourceSets["e2eApp"].runtimeClasspath
+
+    inputs.files(e2eAppClasspath)
+    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-De2e.app.classpath=${e2eAppClasspath.asPath}") }
 }
 
 tasks.register<Copy>("copyArtifacts") {
@@ -134,6 +145,14 @@ dependencies {
     implementation(libs.arrow.core)
     implementation(libs.collections.immutable)
     implementation(libs.bundles.ktor.server)
+
+    "e2eAppImplementation"(libs.tea.core)
+    "e2eAppImplementation"(libs.tea.time.travel)
+    "e2eAppImplementation"(libs.tea.time.travel.adapter.gson)
+    "e2eAppImplementation"(libs.ktor.http)
+    "e2eAppImplementation"(libs.coroutines.core)
+    // the compose compiler plugin applies to every compilation and refuses to run without the runtime
+    "e2eAppCompileOnly"(libs.compose.runtime)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
