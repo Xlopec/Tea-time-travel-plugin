@@ -12,6 +12,7 @@ import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
+import io.github.xlopec.tea.time.travel.protocol.SnapshotId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
@@ -55,7 +56,7 @@ internal class KtorServerTest {
                     val attached = NotifyServer(
                         Uuid.random(),
                         componentId,
-                        NotifyComponentAttached(gson.toJsonTree(TestState(1)), setOf())
+                        NotifyComponentAttached(SnapshotId(Uuid.random()), gson.toJsonTree(TestState(1)), setOf()),
                     )
                     send(Frame.Text(gson.toJson(attached)))
 

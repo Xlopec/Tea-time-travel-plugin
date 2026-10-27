@@ -15,6 +15,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.Null
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Property
 import io.github.xlopec.tea.time.travel.plugin.model.Ref
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
@@ -37,6 +38,7 @@ import java.net.ServerSocket
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 // Same fixtures as Tea-bag's tea-time-travel ProtocolContractTest, they pin what the client sends and expects
 internal class ProtocolContractTest {
@@ -49,6 +51,7 @@ internal class ProtocolContractTest {
 
         assertIs<ComponentAttached>(event, "unexpected event $event")
         assertEquals(TestComponentId, event.id)
+        assertEquals(SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000a")), event.meta.id)
         assertEquals(contractState(counter = "0", last = Reset), event.state)
         assertEquals(CollectionWrapper(command("init")), event.commands)
     }
@@ -61,6 +64,7 @@ internal class ProtocolContractTest {
 
         assertIs<AppendSnapshot>(event, "unexpected event $event")
         assertEquals(TestComponentId, event.componentId)
+        assertEquals(SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000b")), event.meta.id)
         assertEquals(add("2"), event.message)
         assertEquals(contractState(counter = "0", last = Reset), event.oldState)
         assertEquals(contractState(counter = "2", last = add("2")), event.newState)

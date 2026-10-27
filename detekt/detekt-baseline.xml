@@ -113,8 +113,6 @@
     <ID>TrailingCommaOnCallSite:InfoView.kt:( modifier = Modifier.fillMaxSize(), onClick = { handler(StartServer) } )</ID>
     <ID>TrailingCommaOnCallSite:InfoView.kt:( modifier = Modifier.fillMaxSize().testTag(InfoViewTag), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally )</ID>
     <ID>TrailingCommaOnCallSite:KtorServer.kt:( CIO, host = address.host.value, port = address.port.value )</ID>
-    <ID>TrailingCommaOnCallSite:KtorServer.kt:( message.toNotification(packet.componentId, SnapshotMeta()) )</ID>
-    <ID>TrailingCommaOnCallSite:KtorServerTest.kt:KtorServerTest$( Uuid.random(), componentId, NotifyComponentAttached(gson.toJsonTree(TestState(1)), setOf()) )</ID>
     <ID>TrailingCommaOnCallSite:NoIndicationClickable.kt:( interactionSource = MutableInteractionSource(), indication = null, onClick = onClick )</ID>
     <ID>TrailingCommaOnCallSite:NotificationResolver.kt:NotificationResolverImpl$( "New Client Attached", "Component \"${id.value}\" ${"re".takeIf { isComponentReattached } ?: ""}attached", NotificationType.INFORMATION )</ID>
     <ID>TrailingCommaOnCallSite:NotificationResolver.kt:NotificationResolverImpl$( "Tea Time Travel Plugin Exception", "Message ${message.javaClass.simpleName} can't be applied to state ${state.javaClass.simpleName}", NotificationType.WARNING )</ID>

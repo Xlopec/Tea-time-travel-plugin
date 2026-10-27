@@ -36,6 +36,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
+import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
 import io.ktor.server.application.*
 import io.ktor.server.cio.*
 import io.ktor.server.engine.*
@@ -155,11 +156,11 @@ private suspend fun processIncomingFrame(
 
             when (val message = packet.payload) {
                 is GsonNotifyComponentSnapshot -> events.emit(
-                    message.toNotification(packet.componentId, SnapshotMeta())
+                    message.toNotification(packet.componentId, SnapshotMeta(message.id)),
                 )
 
                 is GsonNotifyComponentAttached -> events.emit(
-                    message.toNotification(packet.componentId, SnapshotMeta())
+                    message.toNotification(packet.componentId, SnapshotMeta(message.id)),
                 )
             }
         } catch (e: Throwable) {
@@ -184,4 +185,7 @@ private fun GsonNotifyComponentAttached.toNotification(
     meta: SnapshotMeta
 ) = ComponentAttached(id, meta, state.asJsonObject.toValue(), commands.toCollectionWrapper())
 
-private fun SnapshotMeta() = SnapshotMeta(SnapshotId(Uuid.random()), now())
+// snapshot ids are assigned by the client, so the plugin and the client refer to the same snapshot
+private fun SnapshotMeta(
+    id: ProtocolSnapshotId,
+) = SnapshotMeta(SnapshotId(id.value), now())
