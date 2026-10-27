@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
@@ -69,6 +71,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Null
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Ref
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Value
@@ -136,6 +139,7 @@ fun Tree(
     valuePopupContent: MenuScope.(Value) -> Unit,
     snapshotPopupContent: MenuScope.(FilteredSnapshot) -> Unit,
     onSnapshotSelected: (FilteredSnapshot) -> Unit = {},
+    previewing: SnapshotId? = null,
 ) {
     Box(
         modifier = modifier
@@ -152,7 +156,14 @@ fun Tree(
                 )
 
                 roots.forEach { root ->
-                    SnapshotSubTree(root, selection, valuePopupContent, snapshotPopupContent, onSnapshotSelected)
+                    SnapshotSubTree(
+                        root,
+                        root.meta.id == previewing,
+                        selection,
+                        valuePopupContent,
+                        snapshotPopupContent,
+                        onSnapshotSelected,
+                    )
                 }
             }
         }
@@ -191,6 +202,7 @@ private fun SubTree(
 @Composable
 private fun SnapshotSubTree(
     snapshot: FilteredSnapshot,
+    isPreviewed: Boolean,
     state: TreeSelectionState,
     valuePopupContent: MenuScope.(Value) -> Unit,
     snapshotPopupContent: MenuScope.(FilteredSnapshot) -> Unit,
@@ -199,13 +211,16 @@ private fun SnapshotSubTree(
     val expanded = LocalInitialExpandState.current
     val expandState = remember { mutableStateOf(expanded) }
     val text = toReadableString(snapshot)
+    val modifier = Modifier.fillMaxWidth().testTag(Tag(snapshot.meta))
+        .then(if (isPreviewed) Modifier.semantics { stateDescription = "Previewed in app" } else Modifier)
+    val icon = if (isPreviewed) AllIconsKeys.Actions.Preview else AllIconsKeys.FileTypes.Any_type
 
     if (snapshot.message == null && snapshot.state == null) {
         LeafNode(
-            modifier = Modifier.fillMaxWidth().testTag(Tag(snapshot.meta)),
+            modifier = modifier,
             level = 0,
             text = text,
-            icon = AllIconsKeys.FileTypes.Any_type,
+            icon = icon,
             node = snapshot,
             state = state,
             popupContent = { snapshotPopupContent(snapshot) },
@@ -213,10 +228,10 @@ private fun SnapshotSubTree(
         )
     } else {
         ExpandableNode(
-            modifier = Modifier.fillMaxWidth().testTag(Tag(snapshot.meta)),
+            modifier = modifier,
             level = 0,
             text = text,
-            icon = AllIconsKeys.FileTypes.Any_type,
+            icon = icon,
             node = snapshot,
             state = state,
             expandedState = expandState,

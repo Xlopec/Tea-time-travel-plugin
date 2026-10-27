@@ -89,6 +89,7 @@ internal fun Component(
                     valuePopupContent = { valuePopup(it, dependencies) },
                     snapshotPopupContent = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) },
                     onSnapshotSelected = { selectedSnapshotId = it.meta.id },
+                    previewing = component.previewing,
                 )
             },
             second = {

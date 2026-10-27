@@ -1,6 +1,9 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -102,11 +105,19 @@ class TimeTravelActionsTests {
     }
 
     @Test
+    fun `when component previews a snapshot then plugin marks that snapshot`() = rule {
+        setComponent(state = State(TestDebugger(previewing = TestSnapshotId1), StartedTestServerStub))
+
+        onNodeWithTag(Tag(TestMeta)).assert(SemanticsMatcher.expectValue(StateDescription, "Previewed in app"))
+    }
+
+    @Test
     fun `when component shows its live timeline then plugin shows no preview notice`() = rule {
         setComponent()
 
         onNodeWithText(PreviewNotice).assertDoesNotExist()
         onNodeWithText("Resume").assertDoesNotExist()
+        onNodeWithTag(Tag(TestMeta)).assert(SemanticsMatcher.keyNotDefined(StateDescription))
     }
 
     private suspend fun ComposeContentTestRule.pick(
