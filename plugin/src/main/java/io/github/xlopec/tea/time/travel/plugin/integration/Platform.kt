@@ -2,6 +2,7 @@ package io.github.xlopec.tea.time.travel.plugin.integration
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.ShowSettingsUtil
@@ -75,7 +76,11 @@ private class PlatformImpl(
 
     override fun psiClassFor(type: Type): PsiClass? =
         // findClass throws exception when indexing is in progress
-        runCatching { project.javaPsiFacade.findClass(type.name, GlobalSearchScope.projectScope(project)) }
+        runCatching {
+            ReadAction.compute<PsiClass?, Throwable> {
+                project.javaPsiFacade.findClass(type.name, GlobalSearchScope.projectScope(project))
+            }
+        }
             .onFailure { logger.warn("Exception while searching for psi class for $type", it) }
             .getOrNull()
 
