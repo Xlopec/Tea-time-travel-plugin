@@ -4,7 +4,6 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.internal.LazilyParsedNumber
-import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
@@ -196,7 +195,7 @@ private fun exchange(
     val port = ServerSocket(0).use { it.localPort }
     val events = MutableSharedFlow<Message>(replay = 1)
     val calls = MutableSharedFlow<RemoteCall>()
-    val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls, @Suppress("DEPRECATION") Gson {})
+    val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls, PacketGson())
     val client = HttpClient(CIO) { install(WebSockets) }
 
     server.start()

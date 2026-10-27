@@ -21,7 +21,6 @@ package io.github.xlopec.tea.time.travel.plugin.feature.server
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
-import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
@@ -76,8 +75,7 @@ class KtorServer(
     override val address: ServerAddress,
     private val events: MutableSharedFlow<Message>,
     private val calls: MutableSharedFlow<RemoteCall> = MutableSharedFlow(),
-    @Suppress("DEPRECATION")
-    private val gson: Gson = Gson {},
+    private val gson: Gson = PacketGson(),
 ) : Server {
 
     private val server = ServerEngine(address, events, calls, gson)

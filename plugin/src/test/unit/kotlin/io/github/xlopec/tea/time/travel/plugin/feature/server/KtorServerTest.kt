@@ -1,7 +1,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.JsonElement
-import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
@@ -38,8 +37,7 @@ private data class TestState(val value: Int)
 @RunWith(JUnit4::class)
 internal class KtorServerTest {
 
-    @Suppress("DEPRECATION")
-    private val gson = Gson()
+    private val gson = PacketGson()
 
     @Test
     fun `test server exchanges packets with a client over websocket`() = runBlocking {

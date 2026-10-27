@@ -17,7 +17,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.JsonElement
-import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.data.Avatar
 import io.github.xlopec.tea.time.travel.plugin.data.Id
 import io.github.xlopec.tea.time.travel.plugin.data.Name
@@ -43,8 +42,7 @@ import kotlin.uuid.Uuid
 @RunWith(JUnit4::class)
 internal class ClientMessageSerializationTest {
 
-    @Suppress("DEPRECATION")
-    private val gson = Gson()
+    private val gson = PacketGson()
 
     @Test
     fun `test subclasses of ClientMessage serialized properly`() = with(gson) {

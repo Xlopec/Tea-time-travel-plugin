@@ -151,7 +151,7 @@ dependencies {
 
     implementation(libs.tea.core)
     implementation(libs.tea.time.travel.protocol)
-    implementation(libs.tea.time.travel.adapter.gson)
+    implementation(libs.gson)
     implementation(libs.arrow.core)
     implementation(libs.collections.immutable)
     implementation(libs.bundles.ktor.server)

@@ -12,7 +12,7 @@ coroutines = "1.10.1"
 
 [libraries]
 tea-core = { module = "io.github.xlopec:tea-core", version.ref = "tea" }
-tea-time-travel-adapter-gson = { module = "io.github.xlopec:tea-time-travel-adapter-gson", version.ref = "tea" }
+gson = { module = "com.google.code.gson:gson", version = "2.14.0" }
 tea-time-travel-protocol = { module = "io.github.xlopec:tea-time-travel-protocol", version.ref = "tea" }
 tea-time-travel = { module = "io.github.xlopec:tea-time-travel", version.ref = "tea" }
 arrow-core = { module = "io.arrow-kt:arrow-core", version = "2.2.3" }
