@@ -38,6 +38,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
+import io.github.xlopec.tea.time.travel.protocol.NotifyCursorMoved
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
 import io.github.xlopec.tea.time.travel.protocol.ProtocolVersion
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
@@ -197,6 +198,9 @@ private suspend fun processIncomingFrame(
                 is GsonNotifyComponentAttached -> events.emit(
                     message.toNotification(packet.componentId, SnapshotMeta(message.id)),
                 )
+
+                // the plugin doesn't track components' history cursors yet
+                is NotifyCursorMoved -> Unit
             }
         } catch (e: Throwable) {
             events.emit(OperationException(PacketDecodeException("Couldn't decode client packet", e)))
