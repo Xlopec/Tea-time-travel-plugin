@@ -43,7 +43,7 @@ fun main(
         updater = { m, s -> CounterState(s.value + (m as Add).amount).noCommand() },
         scope = this,
         url = Url("http://localhost:${args.single()}"),
-        jsonSerializer = GsonSerializer(),
+        jsonSerializer = @Suppress("DEPRECATION") GsonSerializer(),
     )
 
     launch { app(input).collect { snapshot -> println("state ${snapshot.currentState.value}") } }

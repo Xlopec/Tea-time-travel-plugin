@@ -188,7 +188,7 @@ private fun exchange(
     val port = ServerSocket(0).use { it.localPort }
     val events = MutableSharedFlow<Message>(replay = 1)
     val calls = MutableSharedFlow<RemoteCall>()
-    val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls, Gson {})
+    val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls, @Suppress("DEPRECATION") Gson {})
     val client = HttpClient(CIO) { install(WebSockets) }
 
     server.start()

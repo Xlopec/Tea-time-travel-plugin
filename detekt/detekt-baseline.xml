@@ -348,8 +348,6 @@
     <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:( frame: Frame.Text, events: MutableSharedFlow&lt;Message>, gson: Gson )</ID>
     <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:( id: ComponentId, meta: SnapshotMeta )</ID>
     <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:( remoteCall: RemoteCall, gson: Gson )</ID>
-    <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:KtorServer$( component: ComponentId, message: GsonClientMessage )</ID>
-    <ID>TrailingCommaOnDeclarationSite:KtorServer.kt:KtorServer$( override val address: ServerAddress, private val events: MutableSharedFlow&lt;Message>, private val calls: MutableSharedFlow&lt;RemoteCall> = MutableSharedFlow(), private val gson: Gson = Gson {} )</ID>
     <ID>TrailingCommaOnDeclarationSite:Message.kt:ApplyMessage$( val componentId: ComponentId, val snapshotId: SnapshotId )</ID>
     <ID>TrailingCommaOnDeclarationSite:Message.kt:ApplyState$( val componentId: ComponentId, val snapshotId: SnapshotId )</ID>
     <ID>TrailingCommaOnDeclarationSite:Message.kt:ComponentImportSuccess$( val from: File, val sessionState: DebuggableComponent )</ID>
@@ -390,7 +388,6 @@
     <ID>TrailingCommaOnDeclarationSite:PluginSettings.kt:PluginSettings$( private val project: Project )</ID>
     <ID>TrailingCommaOnDeclarationSite:PluginTheme.kt:( content: @Composable () -> Unit )</ID>
     <ID>TrailingCommaOnDeclarationSite:ProjectStub.kt:ProjectStub$( p0: String, p1: Throwable?, p2: PluginId, p3: MutableMap&lt;String, String>? )</ID>
-    <ID>TrailingCommaOnDeclarationSite:RemoteCall.kt:RemoteCall$( val callId: Uuid, val component: ComponentId, val message: GsonClientMessage )</ID>
     <ID>TrailingCommaOnDeclarationSite:RenderExtensions.kt:( snapshot: FilteredSnapshot )</ID>
     <ID>TrailingCommaOnDeclarationSite:RenderExtensions.kt:( value: Value )</ID>
     <ID>TrailingCommaOnDeclarationSite:ReportTasksExtensions.kt:( other: File )</ID>
@@ -747,7 +744,7 @@
     <ID>UndocumentedPublicProperty:ProjectProperties.kt:val tag: String? get() = getenvSafe("GITHUB_REF") ?.takeIf { tag -> tag.startsWith(RefTag) } ?.removePrefix(RefTag)</ID>
     <ID>UndocumentedPublicProperty:RemoteCall.kt:RemoteCall$val callId: Uuid</ID>
     <ID>UndocumentedPublicProperty:RemoteCall.kt:RemoteCall$val component: ComponentId</ID>
-    <ID>UndocumentedPublicProperty:RemoteCall.kt:RemoteCall$val message: GsonClientMessage</ID>
+    <ID>UndocumentedPublicProperty:RemoteCall.kt:RemoteCall$val message: ClientMessage&lt;JsonElement></ID>
     <ID>UndocumentedPublicProperty:RenderExtensions.kt:val DATE_TIME_FORMATTER: DateTimeFormatter by lazy { DateTimeFormatter.ofLocalizedDateTime( FormatStyle.MEDIUM ) }</ID>
     <ID>UndocumentedPublicProperty:Server.kt:Server$val address: ServerAddress</ID>
     <ID>UndocumentedPublicProperty:Settings.kt:Host$val value: String</ID>

@@ -19,8 +19,8 @@
 package io.github.xlopec.tea.time.travel.plugin.data
 
 import arrow.core.Either
+import com.google.gson.JsonElement
 import com.google.gson.internal.LazilyParsedNumber
-import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
@@ -42,6 +42,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
+import io.github.xlopec.tea.time.travel.protocol.ClientMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.time.LocalDateTime
 import kotlinx.collections.immutable.PersistentList
@@ -69,7 +70,7 @@ val InvalidTestSettings = Settings(
 val StartedTestServerStub = object : Server {
     override val address: ServerAddress = ServerAddress(TestHost, TestPort)
     override suspend fun stop() = Unit
-    override suspend fun invoke(component: ComponentId, message: GsonClientMessage) = Unit
+    override suspend fun invoke(component: ComponentId, message: ClientMessage<JsonElement>) = Unit
 }
 val TestTimestamp1: LocalDateTime = LocalDateTime.of(2000, 1, 1, 1, 1)
 

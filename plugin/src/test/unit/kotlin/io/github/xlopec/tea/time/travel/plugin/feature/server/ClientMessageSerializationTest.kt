@@ -43,6 +43,7 @@ import kotlin.uuid.Uuid
 @RunWith(JUnit4::class)
 internal class ClientMessageSerializationTest {
 
+    @Suppress("DEPRECATION")
     private val gson = Gson()
 
     @Test

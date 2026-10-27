@@ -1,9 +1,9 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import arrow.core.Either
+import com.google.gson.JsonElement
 import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.effects
-import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStarted
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ServerStopped
@@ -13,6 +13,7 @@ import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.NetworkException
 import io.github.xlopec.tea.time.travel.plugin.integration.ServerCommand
 import io.github.xlopec.tea.time.travel.plugin.model.Server
+import io.github.xlopec.tea.time.travel.protocol.ClientMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.JumpTo
 import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
@@ -88,7 +89,7 @@ private class ServerCommandResolverImpl(
     private suspend fun ServerCommand.send(
         server: Server,
         id: ComponentId,
-        message: GsonClientMessage,
+        message: ClientMessage<JsonElement>,
     ) = Either.catch { server(id, message); null }
         .mapLeft {
             OperationException(

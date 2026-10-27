@@ -22,10 +22,6 @@ import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import io.github.xlopec.tea.time.travel.gson.Gson
-import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
-import io.github.xlopec.tea.time.travel.gson.GsonNotifyComponentAttached
-import io.github.xlopec.tea.time.travel.gson.GsonNotifyComponentSnapshot
-import io.github.xlopec.tea.time.travel.gson.GsonNotifyServer
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
@@ -41,9 +37,11 @@ import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Server
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
+import io.github.xlopec.tea.time.travel.protocol.ClientMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
+import io.github.xlopec.tea.time.travel.protocol.NotifyComponentSnapshot
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentSynced
 import io.github.xlopec.tea.time.travel.protocol.NotifyCursorMoved
 import io.github.xlopec.tea.time.travel.protocol.NotifyRestarted
@@ -76,7 +74,8 @@ class KtorServer(
     override val address: ServerAddress,
     private val events: MutableSharedFlow<Message>,
     private val calls: MutableSharedFlow<RemoteCall> = MutableSharedFlow(),
-    private val gson: Gson = Gson {}
+    @Suppress("DEPRECATION")
+    private val gson: Gson = Gson {},
 ) : Server {
 
     private val server = ServerEngine(address, events, calls, gson)
@@ -87,7 +86,7 @@ class KtorServer(
 
     override suspend operator fun invoke(
         component: ComponentId,
-        message: GsonClientMessage
+        message: ClientMessage<JsonElement>,
     ) = calls.emit(RemoteCall(Uuid.random(), component, message))
 
     override suspend fun stop() =
@@ -199,14 +198,14 @@ private suspend fun processIncomingFrame(
     withContext(IO) {
         try {
             val json = frame.readText()
-            val packet = gson.fromJson<GsonNotifyServer>(json, NotifyServer::class.java)
+            val packet = gson.fromJson<NotifyServer<JsonElement>>(json, NotifyServer::class.java)
 
             when (val message = packet.payload) {
-                is GsonNotifyComponentSnapshot -> events.emit(
+                is NotifyComponentSnapshot -> events.emit(
                     message.toNotification(packet.componentId, SnapshotMeta(message.id)),
                 )
 
-                is GsonNotifyComponentAttached -> events.emit(
+                is NotifyComponentAttached -> events.emit(
                     message.toNotification(packet.componentId, SnapshotMeta(message.id)),
                 )
 
@@ -220,7 +219,7 @@ private suspend fun processIncomingFrame(
         }
     }
 
-private fun GsonNotifyComponentSnapshot.toNotification(
+private fun NotifyComponentSnapshot<JsonElement>.toNotification(
     componentId: ComponentId,
     meta: SnapshotMeta
 ) = AppendSnapshot(
@@ -247,7 +246,7 @@ private fun NotifyComponentSynced<JsonElement>.toNotification(
     previewing?.let { id -> SnapshotId(id.value) },
 )
 
-private fun GsonNotifyComponentAttached.toNotification(
+private fun NotifyComponentAttached<JsonElement>.toNotification(
     id: ComponentId,
     meta: SnapshotMeta
 ) = ComponentAttached(id, meta, state.asJsonObject.toValue(), commands.toCollectionWrapper())

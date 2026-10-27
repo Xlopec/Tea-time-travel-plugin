@@ -38,6 +38,7 @@ private data class TestState(val value: Int)
 @RunWith(JUnit4::class)
 internal class KtorServerTest {
 
+    @Suppress("DEPRECATION")
     private val gson = Gson()
 
     @Test
