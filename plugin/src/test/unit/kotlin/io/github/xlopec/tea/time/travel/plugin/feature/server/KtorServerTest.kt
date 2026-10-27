@@ -7,12 +7,12 @@ import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
-import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
 import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
 import io.github.xlopec.tea.time.travel.protocol.ProtocolVersion
+import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -66,7 +66,7 @@ internal class KtorServerTest {
                     assertIs<ComponentAttached>(event, "unexpected event $event")
                     assertEquals(componentId, event.id)
 
-                    val message = ApplyMessage(gson.toJsonTree(TestState(2)))
+                    val message = ReplayMessage(SnapshotId(Uuid.random()))
                     calls.subscriptionCount.first { it > 0 }
                     server(componentId, message)
 

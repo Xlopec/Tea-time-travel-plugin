@@ -26,8 +26,6 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
-import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
-import io.github.xlopec.tea.time.travel.protocol.ApplyState
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
@@ -147,24 +145,10 @@ internal class ProtocolContractTest {
     }
 
     @Test
-    fun `server encodes apply message packet the way the client expects`() = exchange { server, _ ->
-        server(TestComponentId, ApplyMessage(add("3").toJsonElement()))
-
-        assertEquals(fixtureTree("apply-message.json"), receiveTree())
-    }
-
-    @Test
     fun `server encodes replay message packet the way the client expects`() = exchange { server, _ ->
         server(TestComponentId, ReplayMessage(ProtocolSnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000b"))))
 
         assertEquals(fixtureTree("replay-message.json"), receiveTree())
-    }
-
-    @Test
-    fun `server encodes apply state packet the way the client expects`() = exchange { server, _ ->
-        server(TestComponentId, ApplyState(contractState(counter = "5", last = Reset).toJsonElement()))
-
-        assertEquals(fixtureTree("apply-state.json"), receiveTree())
     }
 }
 

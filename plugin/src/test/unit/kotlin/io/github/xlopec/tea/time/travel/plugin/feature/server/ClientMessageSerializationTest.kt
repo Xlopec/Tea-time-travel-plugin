@@ -28,10 +28,9 @@ import io.github.xlopec.tea.time.travel.plugin.model.Property
 import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
-import io.github.xlopec.tea.time.travel.protocol.ApplyMessage
 import io.github.xlopec.tea.time.travel.protocol.ClientMessage
-import io.github.xlopec.tea.time.travel.protocol.ComponentId
-import io.github.xlopec.tea.time.travel.protocol.NotifyClient
+import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
+import io.github.xlopec.tea.time.travel.protocol.SnapshotId
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,18 +48,12 @@ internal class ClientMessageSerializationTest {
     @Test
     fun `test subclasses of ClientMessage serialized properly`() = with(gson) {
 
-        val user = User(
-            Id(Uuid.random()),
-            Name("John"),
-            listOf()
-        )
+        val replayMessage = ReplayMessage(SnapshotId(Uuid.random()))
 
-        val applyMessage = ApplyMessage(toJsonTree(user))
-
-        val json = toJson(applyMessage)
+        val json = toJson(replayMessage)
         val fromJson = fromJson(json, ClientMessage::class.java)
 
-        assertEquals(fromJson, applyMessage)
+        assertEquals(fromJson, replayMessage)
     }
 
     @Test
@@ -75,17 +68,11 @@ internal class ClientMessageSerializationTest {
             Avatar("https://www.google.com")
         )
 
-        val expectedMessageTree = toJsonTree(
-            NotifyClient(
-                Uuid.random(),
-                ComponentId("test"),
-                ApplyMessage(toJsonTree(user))
-            )
-        )
+        val expectedTree = toJsonTree(user)
 
-        val actualMessageTree = expectedMessageTree.toValue().toJsonElement()
+        val actualTree = expectedTree.toValue().toJsonElement()
 
-        assertEquals(expectedMessageTree, actualMessageTree)
+        assertEquals(expectedTree, actualTree)
     }
 
     @Test
