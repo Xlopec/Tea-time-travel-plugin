@@ -24,6 +24,7 @@ import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
@@ -35,12 +36,14 @@ import io.github.xlopec.tea.time.travel.plugin.model.Debugger
 import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.toPInt
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.io.FileNotFoundException
+import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.Test
@@ -169,6 +172,44 @@ internal class UpdateForNotificationTest {
         )
 
         assertEquals(setOf(), commands)
+    }
+
+    @Test
+    fun `when component previews a snapshot then plugin remembers which one`() {
+        val component = ThreeSnapshotsComponent()
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(CursorMoved(component.id, Meta1.id))
+
+        assertEquals(StartedFromPairs(ValidTestSettings, component.id to component.copy(previewing = Meta1.id)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when component resumes then plugin forgets the preview`() {
+        val component = ThreeSnapshotsComponent().copy(previewing = Meta1.id)
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(Resumed(component.id, Meta3.id))
+
+        assertEquals(StartedFromPairs(ValidTestSettings, component.id to component.copy(previewing = null)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when component restarts from a snapshot then plugin drops the snapshots after it`() {
+        val component = ThreeSnapshotsComponent().copy(previewing = Meta1.id)
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(Restarted(component.id, Meta2.id))
+
+        val expected = DebuggableComponent(
+            id = component.id,
+            state = StringWrapper("2"),
+            snapshots = persistentListOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2")),
+        )
+        assertEquals(StartedFromPairs(ValidTestSettings, component.id to expected), nextState)
+        assertTrue(commands.isEmpty())
     }
 
     @Test
@@ -540,3 +581,18 @@ internal class UpdateForNotificationTest {
         assertEquals(setOf(DoWarnUnacceptableMessage(message, initialState)), commands)
     }
 }
+
+private val Meta1 = SnapshotMeta(SnapshotId(Uuid.parse("00000000-0000-0000-0000-000000000001")), TestTimestamp1)
+private val Meta2 = SnapshotMeta(SnapshotId(Uuid.parse("00000000-0000-0000-0000-000000000002")), TestTimestamp1)
+private val Meta3 = SnapshotMeta(SnapshotId(Uuid.parse("00000000-0000-0000-0000-000000000003")), TestTimestamp1)
+
+private fun StateSnapshot(
+    meta: SnapshotMeta,
+    state: String,
+) = OriginalSnapshot(meta, null, StringWrapper(state), CollectionWrapper())
+
+private fun ThreeSnapshotsComponent() = DebuggableComponent(
+    id = TestComponentId1,
+    state = StringWrapper("3"),
+    snapshots = persistentListOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2"), StateSnapshot(Meta3, "3")),
+)
