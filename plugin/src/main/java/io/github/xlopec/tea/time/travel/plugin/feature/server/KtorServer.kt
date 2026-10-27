@@ -29,6 +29,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.notification.CursorMoved
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.Restarted
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.Resumed
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.SnapshotNotFound
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.plugin.integration.IncompatibleClientException
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
@@ -47,6 +48,7 @@ import io.github.xlopec.tea.time.travel.protocol.NotifyCursorMoved
 import io.github.xlopec.tea.time.travel.protocol.NotifyRestarted
 import io.github.xlopec.tea.time.travel.protocol.NotifyResumed
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
+import io.github.xlopec.tea.time.travel.protocol.NotifySnapshotNotFound
 import io.github.xlopec.tea.time.travel.protocol.ProtocolVersion
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
 import io.ktor.server.application.*
@@ -213,6 +215,7 @@ private suspend fun processIncomingFrame(
                 is NotifyResumed -> events.emit(Resumed(packet.componentId, SnapshotId(message.id.value)))
                 is NotifyRestarted -> events.emit(Restarted(packet.componentId, SnapshotId(message.id.value)))
                 is NotifyComponentSynced -> events.emit(message.toNotification(packet.componentId))
+                is NotifySnapshotNotFound -> events.emit(SnapshotNotFound(packet.componentId, SnapshotId(message.id.value)))
             }
         } catch (e: Throwable) {
             events.emit(OperationException(PacketDecodeException("Couldn't decode client packet", e)))

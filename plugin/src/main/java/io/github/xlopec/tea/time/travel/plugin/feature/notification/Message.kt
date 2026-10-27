@@ -54,6 +54,12 @@ internal data class Restarted(
     val snapshotId: SnapshotId,
 ) : NotificationMessage
 
+// a component doesn't have the snapshot a request named anymore
+internal data class SnapshotNotFound(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+) : NotificationMessage
+
 // a component connected again and told its whole history
 internal data class ComponentSynced(
     val componentId: ComponentId,

@@ -12,6 +12,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.notification.CursorMoved
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.Restarted
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.Resumed
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.SnapshotNotFound
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
@@ -121,6 +122,13 @@ internal class ProtocolContractTest {
 
         assertProtocolMismatch(events.first())
         assertNull(incoming.receiveCatching().getOrNull(), "server must close the connection")
+    }
+
+    @Test
+    fun `server decodes snapshot not found packet sent by the client`() = exchange { _, events ->
+        send(Frame.Text(fixture("snapshot-not-found.json")))
+
+        assertEquals(SnapshotNotFound(TestComponentId, SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000f"))), events.first())
     }
 
     @Test
