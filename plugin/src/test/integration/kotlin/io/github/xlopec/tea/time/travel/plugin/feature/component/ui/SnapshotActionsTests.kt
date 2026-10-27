@@ -1,0 +1,126 @@
+package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
+import io.github.xlopec.tea.time.travel.plugin.data.ComponentDebugState
+import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
+import io.github.xlopec.tea.time.travel.plugin.data.TestUserValue
+import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
+import io.github.xlopec.tea.time.travel.plugin.environment.TestPlatform
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
+import io.github.xlopec.tea.time.travel.plugin.integration.Message
+import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
+import io.github.xlopec.tea.time.travel.plugin.model.Debugger
+import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
+import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
+import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
+import io.github.xlopec.tea.time.travel.plugin.util.invoke
+import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import org.junit.Rule
+import org.junit.Test
+import kotlin.test.assertEquals
+
+class SnapshotActionsTests {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    @Test
+    fun `when user previews a snapshot then plugin asks the app to preview it`() = rule {
+        val messages = setComponent()
+
+        pick("Preview in app")
+
+        assertEquals(PreviewSnapshot(TestComponentId1, TestSnapshotId1), messages.last())
+    }
+
+    @Test
+    fun `when user restarts from a snapshot then plugin asks the app to restart without its commands`() = rule {
+        val messages = setComponent()
+
+        pick("Restart from here")
+
+        assertEquals(RestartFromSnapshot(TestComponentId1, TestSnapshotId1, rerunCommands = false), messages.last())
+    }
+
+    @Test
+    fun `when user restarts from a snapshot re-running commands then plugin asks the app to restart with them`() = rule {
+        val messages = setComponent()
+
+        pick("Restart from here and re-run commands")
+
+        assertEquals(RestartFromSnapshot(TestComponentId1, TestSnapshotId1, rerunCommands = true), messages.last())
+    }
+
+    @Test
+    fun `when user replays a snapshot's message then plugin asks the app to apply it`() = rule {
+        val messages = setComponent()
+
+        pick("Replay message")
+
+        assertEquals(ApplyMessage(TestComponentId1, TestSnapshotId1), messages.last())
+    }
+
+    @Test
+    fun `when server is stopped then snapshot popup has no time travel actions`() = rule {
+        setComponent(state = State(debugger = TestDebugger))
+
+        onNodeWithTag(Tag(TestMeta)).performMouseInput { rightClick() }
+
+        onNodeWithText("Delete").assertExists()
+        onNodeWithText("Preview in app").assertDoesNotExist()
+        onNodeWithText("Replay message").assertDoesNotExist()
+    }
+
+    private suspend fun ComposeContentTestRule.pick(
+        action: String,
+    ) {
+        onNodeWithTag(Tag(TestMeta)).performMouseInput { rightClick() }
+        onNodeWithText(action).performClick()
+        awaitIdle()
+    }
+
+    private fun ComposeContentTestRule.setComponent(
+        state: State = State(TestDebugger, StartedTestServerStub),
+    ): List<Message> {
+        val messages = mutableListOf<Message>()
+
+        setTestContent {
+            CompositionLocalProvider(LocalPlatform provides TestPlatform()) {
+                Component(state, state.debugger.components.getValue(TestComponentId1), messages::add)
+            }
+        }
+
+        return messages
+    }
+}
+
+private val TestMeta = SnapshotMeta(TestSnapshotId1, TestTimestamp1)
+
+private val TestDebugger = Debugger(
+    settings = ValidTestSettings,
+    components = persistentMapOf(
+        ComponentDebugState(
+            componentId = TestComponentId1,
+            snapshots = persistentListOf(OriginalSnapshot(TestMeta, StringWrapper("message"), TestUserValue, CollectionWrapper())),
+            filteredSnapshots = persistentListOf(FilteredSnapshot(TestMeta, StringWrapper("message"), TestUserValue, CollectionWrapper())),
+            state = TestUserValue,
+        ),
+    ),
+)

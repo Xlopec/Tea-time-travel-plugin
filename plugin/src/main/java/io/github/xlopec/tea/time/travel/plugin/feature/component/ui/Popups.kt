@@ -3,8 +3,10 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ApplyMessage
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveAllSnapshots
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveSnapshots
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.integration.Platform
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CharWrapper
@@ -61,13 +63,21 @@ fun MenuScope.snapshotActionItems(
     }
 
     if (serverStarted) {
-        selectableItem(
-            selected = false,
-            iconKey = null,
-            onClick = { handler(ApplyMessage(componentId, snapshotId)) },
-        ) {
-            Text(text = "Deploy message to all connected clients")
+        actionItem("Preview in app") { handler(PreviewSnapshot(componentId, snapshotId)) }
+        actionItem("Restart from here") { handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = false)) }
+        actionItem("Restart from here and re-run commands") {
+            handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = true))
         }
+        actionItem("Replay message") { handler(ApplyMessage(componentId, snapshotId)) }
+    }
+}
+
+private fun MenuScope.actionItem(
+    text: String,
+    onClick: () -> Unit,
+) {
+    selectableItem(selected = false, iconKey = null, onClick = onClick) {
+        Text(text = text)
     }
 }
 
