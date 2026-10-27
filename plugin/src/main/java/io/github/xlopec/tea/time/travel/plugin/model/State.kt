@@ -56,11 +56,6 @@ fun State.snapshot(
 ): OriginalSnapshot = debugger.components[componentId]?.snapshots?.first { s -> s.meta.id == snapshotId }
     ?: error("Couldn't find a snapshot $snapshotId for component $componentId, available components ${debugger.components}")
 
-fun State.state(
-    componentId: ComponentId,
-    snapshotId: SnapshotId
-) = snapshot(componentId, snapshotId).state
-
 fun State.debugger(
     debugger: Debugger
 ) = copy(debugger = debugger)
