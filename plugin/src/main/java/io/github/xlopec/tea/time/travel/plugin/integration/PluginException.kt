@@ -39,6 +39,10 @@ class DebugServerException(
     cause: Throwable
 ) : PluginException(message, cause)
 
+internal class IncompatibleClientException(
+    message: String,
+) : PluginException(message)
+
 class PacketDecodeException(
     message: String,
     cause: Throwable

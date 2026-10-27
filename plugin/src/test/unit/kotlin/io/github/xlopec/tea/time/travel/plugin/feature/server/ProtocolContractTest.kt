@@ -1,11 +1,13 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
+import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
@@ -35,8 +37,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import java.net.ServerSocket
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -54,6 +58,23 @@ internal class ProtocolContractTest {
         assertEquals(SnapshotId(Uuid.parse("00000000-0000-0000-0000-00000000000a")), event.meta.id)
         assertEquals(contractState(counter = "0", last = Reset), event.state)
         assertEquals(CollectionWrapper(command("init")), event.commands)
+    }
+
+    @Test
+    fun `server rejects a client speaking another protocol version`() = exchange { _, events ->
+        send(Frame.Text(fixture("attached.json") { payload -> payload.addProperty("protocolVersion", 1) }))
+
+        assertProtocolMismatch(events.first())
+        assertNull(incoming.receiveCatching().getOrNull(), "server must close the connection")
+    }
+
+    @Test
+    fun `server rejects a client that doesn't tell its protocol version`() = exchange { _, events ->
+        // that's how clients speaking protocol v1 attach
+        send(Frame.Text(fixture("attached.json") { payload -> payload.remove("protocolVersion"); payload.remove("id") }))
+
+        assertProtocolMismatch(events.first())
+        assertNull(incoming.receiveCatching().getOrNull(), "server must close the connection")
     }
 
     @Test
@@ -148,6 +169,18 @@ private suspend fun DefaultClientWebSocketSession.receiveTree(): JsonElement =
 private fun fixtureTree(
     name: String,
 ): JsonElement = JsonParser.parseString(fixture(name)).asJsonObject.apply { remove("id") }
+
+private fun assertProtocolMismatch(
+    event: Message,
+) {
+    assertIs<OperationException>(event, "unexpected event $event")
+    assertContains(event.exception.message.orEmpty(), "protocol version")
+}
+
+private fun fixture(
+    name: String,
+    edit: (payload: JsonObject) -> Unit,
+): String = JsonParser.parseString(fixture(name)).asJsonObject.apply { edit(getAsJsonObject("payload")) }.toString()
 
 private fun fixture(
     name: String,

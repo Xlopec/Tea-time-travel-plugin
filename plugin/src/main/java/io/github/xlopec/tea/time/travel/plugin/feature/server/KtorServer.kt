@@ -19,6 +19,7 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import io.github.xlopec.tea.time.travel.gson.Gson
 import io.github.xlopec.tea.time.travel.gson.GsonClientMessage
 import io.github.xlopec.tea.time.travel.gson.GsonNotifyComponentAttached
@@ -28,6 +29,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapsh
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
+import io.github.xlopec.tea.time.travel.plugin.integration.IncompatibleClientException
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.PacketDecodeException
 import io.github.xlopec.tea.time.travel.plugin.model.Server
@@ -35,7 +37,9 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.NotifyClient
+import io.github.xlopec.tea.time.travel.protocol.NotifyComponentAttached
 import io.github.xlopec.tea.time.travel.protocol.NotifyServer
+import io.github.xlopec.tea.time.travel.protocol.ProtocolVersion
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
 import io.ktor.server.application.*
 import io.ktor.server.cio.*
@@ -46,11 +50,11 @@ import io.ktor.server.request.*
 import io.ktor.server.routing.*
 import io.ktor.server.websocket.*
 import io.ktor.websocket.*
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.event.Level
@@ -129,8 +133,19 @@ private fun ServerEngine(
                     calls.collect { call -> outgoing.processOutgoingCall(call, gson) }
                 }
 
-                incoming.consumeAsFlow().filterIsInstance<Frame.Text>()
-                    .collect { frame -> processIncomingFrame(frame, events, gson) }
+                for (frame in incoming) {
+                    val incompatible = (frame as? Frame.Text)?.readText()?.let(::incompatibleClientOrNull)
+
+                    if (incompatible != null) {
+                        events.emit(OperationException(incompatible))
+                        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Incompatible protocol version"))
+                        break
+                    }
+
+                    if (frame is Frame.Text) {
+                        processIncomingFrame(frame, events, gson)
+                    }
+                }
             }
         }
     }
@@ -142,6 +157,26 @@ private suspend fun SendChannel<Frame>.processOutgoingCall(
     val json = gson.toJson(NotifyClient(remoteCall.callId, remoteCall.component, remoteCall.message))
 
     send(Frame.Text(json))
+}
+
+// Checked before decoding, a client speaking another protocol version may send packets the decoder can't read.
+// Clients that don't tell their version speak protocol v1
+private fun incompatibleClientOrNull(
+    json: String,
+): IncompatibleClientException? {
+    val packet = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
+    val payload = packet.getAsJsonObject("payload")?.takeIf { it["@type"]?.asString == NotifyComponentAttached::class.java.name }
+        ?: return null
+    val version = payload["protocolVersion"]?.asInt ?: 1
+
+    return if (version == ProtocolVersion) {
+        null
+    } else {
+        IncompatibleClientException(
+            "Component \"${packet["componentId"]?.asString}\" speaks protocol version $version, but the plugin speaks " +
+                "$ProtocolVersion. Update the tea-time-travel library or the plugin, so they match",
+        )
+    }
 }
 
 private suspend fun processIncomingFrame(
