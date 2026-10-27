@@ -29,6 +29,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.compose.compiler)
+    // for the types of the end-to-end app
+    alias(libs.plugins.kotlin.serialization)
     id("org.jetbrains.intellij.platform")
 }
 
@@ -156,7 +158,6 @@ dependencies {
 
     "e2eAppImplementation"(libs.tea.core)
     "e2eAppImplementation"(libs.tea.time.travel)
-    "e2eAppImplementation"(libs.tea.time.travel.adapter.gson)
     "e2eAppImplementation"(libs.ktor.http)
     "e2eAppImplementation"(libs.coroutines.core)
     // the compose compiler plugin applies to every compilation and refuses to run without the runtime

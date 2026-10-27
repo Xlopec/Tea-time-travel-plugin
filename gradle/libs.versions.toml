@@ -40,5 +40,6 @@ ktor-server = ["ktor-server-core", "ktor-server-cio", "ktor-server-websockets", 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 version-check = { id = "com.github.ben-manes.versions", version = "0.54.0" }

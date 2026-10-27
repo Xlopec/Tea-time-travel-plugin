@@ -3,7 +3,7 @@ package io.github.xlopec.tea.time.travel.plugin.e2e.app
 import io.github.xlopec.tea.core.Initializer
 import io.github.xlopec.tea.core.noCommand
 import io.github.xlopec.tea.time.travel.component.Component
-import io.github.xlopec.tea.time.travel.gson.GsonSerializer
+import io.github.xlopec.tea.time.travel.component.Serializers
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
@@ -15,17 +15,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.system.exitProcess
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class CounterState(
     val value: Int,
 )
 
+@Serializable
 sealed interface CounterMessage
 
+@Serializable
 data class Add(
     val amount: Int,
 ) : CounterMessage
 
+@Serializable
 data class CounterCommand(
     val name: String,
 )
@@ -36,14 +41,14 @@ fun main(
     args: Array<String>,
 ): Unit = runBlocking(Dispatchers.Default) {
     val input = MutableSharedFlow<CounterMessage>()
-    val app = Component<CounterMessage, CounterState, CounterCommand, _>(
+    val app = Component(
         id = ComponentId("counter"),
         initializer = Initializer(CounterState(0)),
         resolver = { snapshots -> contextOf<CoroutineScope>().launch { snapshots.collect() } },
         updater = { m, s -> CounterState(s.value + (m as Add).amount).noCommand() },
         scope = this,
         url = Url("http://localhost:${args.single()}"),
-        jsonSerializer = @Suppress("DEPRECATION") GsonSerializer(),
+        serializers = Serializers(CounterMessage.serializer(), CounterState.serializer(), CounterCommand.serializer()),
     )
 
     launch { app(input).collect { snapshot -> println("state ${snapshot.currentState.value}") } }
