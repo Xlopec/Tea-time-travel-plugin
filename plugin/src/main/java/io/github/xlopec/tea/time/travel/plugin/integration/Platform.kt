@@ -1,6 +1,7 @@
 package io.github.xlopec.tea.time.travel.plugin.integration
 
 import com.intellij.ide.DataManager
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -101,7 +102,10 @@ private class PlatformImpl(
     ) {
         if (event == null) return
 
-        val actions = items.map { item -> DumbAwareAction.create(item.text, item.icon) { item.onClick() } }
+        val actions = items.map { item ->
+            DumbAwareAction.create(item.text, item.icon) { item.onClick() }
+                .apply { item.shortcutActionId?.let(ActionManager.getInstance()::getAction)?.let(::copyShortcutFrom) }
+        }
 
         JBPopupFactory.getInstance()
             .createActionGroupPopup(

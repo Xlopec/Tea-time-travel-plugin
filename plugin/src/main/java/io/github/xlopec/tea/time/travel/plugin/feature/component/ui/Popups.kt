@@ -31,6 +31,7 @@ internal data class PopupDependencies(
 internal data class PopupItem(
     val text: String,
     val icon: Icon? = null,
+    val shortcutActionId: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -53,18 +54,30 @@ internal fun snapshotActionItems(
     serverStarted: Boolean,
     handler: MessageHandler,
 ): List<PopupItem> = buildList {
-    add(PopupItem("Delete all", AllIcons.General.Remove) { handler(RemoveAllSnapshots(componentId)) })
-    add(PopupItem("Delete", AllIcons.General.Remove) { handler(RemoveSnapshots(componentId, snapshotId)) })
+    add(PopupItem("Delete all", AllIcons.General.Remove, "TeaTimeTravel.RemoveAllSnapshots") { handler(RemoveAllSnapshots(componentId)) })
+    add(PopupItem("Delete", AllIcons.General.Remove, "TeaTimeTravel.RemoveSnapshot") { handler(RemoveSnapshots(componentId, snapshotId)) })
 
     if (serverStarted) {
-        add(PopupItem("Preview in app") { handler(PreviewSnapshot(componentId, snapshotId)) })
-        add(PopupItem("Restart from here") { handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = false)) })
         add(
-            PopupItem("Restart from here and re-run commands") {
+            PopupItem("Preview in app", shortcutActionId = "TeaTimeTravel.PreviewSnapshot") {
+                handler(PreviewSnapshot(componentId, snapshotId))
+            },
+        )
+        add(
+            PopupItem("Restart from here", shortcutActionId = "TeaTimeTravel.RestartFromSnapshot") {
+                handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = false))
+            },
+        )
+        add(
+            PopupItem("Restart from here and re-run commands", shortcutActionId = "TeaTimeTravel.RestartFromSnapshotRerunningCommands") {
                 handler(RestartFromSnapshot(componentId, snapshotId, rerunCommands = true))
             },
         )
-        add(PopupItem("Replay message") { handler(ReplaySnapshotMessage(componentId, snapshotId)) })
+        add(
+            PopupItem("Replay message", shortcutActionId = "TeaTimeTravel.ReplaySnapshotMessage") {
+                handler(ReplaySnapshotMessage(componentId, snapshotId))
+            },
+        )
     }
 }
 

@@ -125,6 +125,25 @@ class TimeTravelActionsTests {
     }
 
     @Test
+    fun `when user opens a snapshot popup then its items show the shortcuts of their actions`() = rule {
+        setComponent()
+
+        onNodeWithTag(Tag(TestMeta)).performMouseInput { rightClick() }
+
+        assertEquals(
+            listOf(
+                "TeaTimeTravel.RemoveAllSnapshots",
+                "TeaTimeTravel.RemoveSnapshot",
+                "TeaTimeTravel.PreviewSnapshot",
+                "TeaTimeTravel.RestartFromSnapshot",
+                "TeaTimeTravel.RestartFromSnapshotRerunningCommands",
+                "TeaTimeTravel.ReplaySnapshotMessage",
+            ),
+            platform.popups.last().map(PopupItem::shortcutActionId),
+        )
+    }
+
+    @Test
     fun `when user clicks a snapshot then tool window actions act on it`() = rule {
         val actionData = ToolWindowActionData()
         setComponent(actionData = actionData)
