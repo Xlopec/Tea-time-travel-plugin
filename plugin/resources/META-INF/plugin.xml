@@ -54,6 +54,37 @@
             <keyboard-shortcut keymap="$default" first-keystroke="ENTER"/>
         </action>
 
+        <action id="TeaTimeTravel.RestartFromSnapshot"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.RestartFromSnapshotAction"
+                text="Restart App from Snapshot"
+                description="Makes the selected snapshot the app's live state and drops the snapshots after it">
+            <keyboard-shortcut keymap="$default" first-keystroke="control F5"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta R" replace-all="true"/>
+        </action>
+
+        <action id="TeaTimeTravel.RestartFromSnapshotRerunningCommands"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.RestartFromSnapshotRerunningCommandsAction"
+                text="Restart App from Snapshot and Re-Run Commands"
+                description="Restarts the app from the selected snapshot and runs the snapshot's commands again">
+            <keyboard-shortcut keymap="$default" first-keystroke="control shift F5"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta shift R" replace-all="true"/>
+        </action>
+
+        <action id="TeaTimeTravel.ReplaySnapshotMessage"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.ReplaySnapshotMessageAction"
+                text="Replay Snapshot Message"
+                description="Applies the selected snapshot's message to the app's live state">
+            <keyboard-shortcut keymap="$default" first-keystroke="alt R"/>
+        </action>
+
+        <action id="TeaTimeTravel.ResumeLive"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.ResumeLiveAction"
+                text="Resume App"
+                description="Stops previewing a snapshot, the app shows its live state again">
+            <keyboard-shortcut keymap="$default" first-keystroke="F9"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt R"/>
+        </action>
+
         <group id="TeaTimeTravel.StateTreePopup">
             <reference ref="XDebugger.CopyValue"/>
             <reference ref="XDebugger.CopyName"/>

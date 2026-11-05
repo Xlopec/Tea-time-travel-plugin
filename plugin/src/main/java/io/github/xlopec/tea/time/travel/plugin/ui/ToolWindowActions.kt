@@ -19,6 +19,10 @@ import javax.swing.JPanel
 
 private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.PreviewSnapshot",
+    "TeaTimeTravel.RestartFromSnapshot",
+    "TeaTimeTravel.RestartFromSnapshotRerunningCommands",
+    "TeaTimeTravel.ReplaySnapshotMessage",
+    "TeaTimeTravel.ResumeLive",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here

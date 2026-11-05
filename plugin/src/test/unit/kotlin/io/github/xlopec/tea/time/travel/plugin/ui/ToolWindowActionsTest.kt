@@ -15,6 +15,9 @@ import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotMeta1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.StateTree
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
@@ -41,8 +44,66 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         assertFalse(isEnabled("TeaTimeTravel.PreviewSnapshot", ActionData(StartedState, focusedSnapshot = null)))
     }
 
-    fun `test preview in app is disabled while the server is stopped`() {
-        assertFalse(isEnabled("TeaTimeTravel.PreviewSnapshot", ActionData(State(StartedState.debugger), focusedSnapshot = TestSnapshotId1)))
+    fun `test time travel actions are disabled while the server is stopped`() {
+        val stopped = ActionData(State(PreviewingState.debugger), focusedSnapshot = TestSnapshotId1)
+
+        TimeTravelActionIds.forEach { id -> assertFalse(id, isEnabled(id, stopped)) }
+    }
+
+    fun `test restart from here is bound to the rerun keys`() {
+        assertEquals(listOf(Shortcut("control F5")), shortcuts(DefaultKeymap, "TeaTimeTravel.RestartFromSnapshot"))
+        assertEquals(listOf(Shortcut("meta R")), shortcuts(MacKeymap, "TeaTimeTravel.RestartFromSnapshot"))
+    }
+
+    fun `test restart from here asks the app to restart from the focused snapshot without its commands`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.RestartFromSnapshot", ActionData(StartedState, messages, TestSnapshotId1))
+
+        assertEquals(listOf<Message>(RestartFromSnapshot(TestComponentId1, TestSnapshotId1, rerunCommands = false)), messages)
+    }
+
+    fun `test restart re-running commands is bound to the rerun keys with Shift`() {
+        assertEquals(listOf(Shortcut("control shift F5")), shortcuts(DefaultKeymap, "TeaTimeTravel.RestartFromSnapshotRerunningCommands"))
+        assertEquals(listOf(Shortcut("meta shift R")), shortcuts(MacKeymap, "TeaTimeTravel.RestartFromSnapshotRerunningCommands"))
+    }
+
+    fun `test restart re-running commands asks the app to restart from the focused snapshot with its commands`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.RestartFromSnapshotRerunningCommands", ActionData(StartedState, messages, TestSnapshotId1))
+
+        assertEquals(listOf<Message>(RestartFromSnapshot(TestComponentId1, TestSnapshotId1, rerunCommands = true)), messages)
+    }
+
+    fun `test replay message is bound to Alt+R`() {
+        assertEquals(listOf(Shortcut("alt R")), shortcuts(DefaultKeymap, "TeaTimeTravel.ReplaySnapshotMessage"))
+        assertEquals(listOf(Shortcut("alt R")), shortcuts(MacKeymap, "TeaTimeTravel.ReplaySnapshotMessage"))
+    }
+
+    fun `test replay message asks the app to apply the focused snapshot's message`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.ReplaySnapshotMessage", ActionData(StartedState, messages, TestSnapshotId1))
+
+        assertEquals(listOf<Message>(ReplaySnapshotMessage(TestComponentId1, TestSnapshotId1)), messages)
+    }
+
+    fun `test resume is bound to the resume program keys`() {
+        assertEquals(listOf(Shortcut("F9")), shortcuts(DefaultKeymap, "TeaTimeTravel.ResumeLive"))
+        assertEquals(setOf(Shortcut("F9"), Shortcut("meta alt R")), shortcuts(MacKeymap, "TeaTimeTravel.ResumeLive").toSet())
+    }
+
+    fun `test resume asks the previewing app to resume its live timeline`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.ResumeLive", ActionData(PreviewingState, messages, focusedSnapshot = null))
+
+        assertEquals(listOf<Message>(ResumeLive(TestComponentId1)), messages)
+    }
+
+    fun `test resume is disabled while the app shows its live timeline`() {
+        assertFalse(isEnabled("TeaTimeTravel.ResumeLive", ActionData(StartedState, focusedSnapshot = null)))
     }
 
     fun `test preview in app leaves keys pressed in the state tree to it`() {
@@ -56,7 +117,17 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
 private const val DefaultKeymap = "\$default"
 private const val MacKeymap = "Mac OS X 10.5+"
 
-private val StartedState = StartedFromPairs(ValidTestSettings, NonEmptyComponentDebugState(TestComponentId1, TestSnapshotMeta1))
+private val TimeTravelActionIds = listOf(
+    "TeaTimeTravel.PreviewSnapshot",
+    "TeaTimeTravel.RestartFromSnapshot",
+    "TeaTimeTravel.RestartFromSnapshotRerunningCommands",
+    "TeaTimeTravel.ReplaySnapshotMessage",
+    "TeaTimeTravel.ResumeLive",
+)
+
+private val TestComponent = NonEmptyComponentDebugState(TestComponentId1, TestSnapshotMeta1).second
+private val StartedState = StartedFromPairs(ValidTestSettings, TestComponentId1 to TestComponent)
+private val PreviewingState = StartedFromPairs(ValidTestSettings, TestComponentId1 to TestComponent.copy(previewing = TestSnapshotId1))
 
 @Suppress("TestFunctionName")
 private fun ActionData(

@@ -3,6 +3,9 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.xdebugger.impl.ui.tree.XDebuggerTree
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
@@ -12,6 +15,30 @@ import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 
 internal class PreviewSnapshotAction : SnapshotAction(requiresServer = true, ::PreviewSnapshot)
+
+internal class RestartFromSnapshotAction : SnapshotAction(
+    requiresServer = true,
+    { componentId, snapshotId -> RestartFromSnapshot(componentId, snapshotId, rerunCommands = false) },
+)
+
+internal class RestartFromSnapshotRerunningCommandsAction : SnapshotAction(
+    requiresServer = true,
+    { componentId, snapshotId -> RestartFromSnapshot(componentId, snapshotId, rerunCommands = true) },
+)
+
+internal class ReplaySnapshotMessageAction : SnapshotAction(requiresServer = true, ::ReplaySnapshotMessage)
+
+internal class ResumeLiveAction : ToolWindowAction() {
+
+    override fun message(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): Message? {
+        val component = state.debugger.selectedComponent?.let(state.debugger.components::get) ?: return null
+        return ResumeLive(component.id).takeIf { state.isStarted && component.previewing != null }
+    }
+}
 
 // acts on the snapshot selected in the focused snapshot tree of the selected component
 internal abstract class SnapshotAction(
