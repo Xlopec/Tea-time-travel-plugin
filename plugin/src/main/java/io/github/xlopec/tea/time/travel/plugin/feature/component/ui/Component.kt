@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
+import io.github.xlopec.tea.time.travel.plugin.ui.LocalToolWindowActionData
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import org.jetbrains.jewel.foundation.Stroke
 import org.jetbrains.jewel.foundation.modifier.border
@@ -72,6 +74,14 @@ internal fun Component(
         val clipboardManager = LocalClipboardManager.current
         val platform = LocalPlatform.current
         var selectedSnapshotId by remember(component.id) { mutableStateOf<SnapshotId?>(null) }
+        var snapshotsFocused by remember { mutableStateOf(false) }
+        val focusedSnapshot = selectedSnapshotId.takeIf { snapshotsFocused }
+        val actionData = LocalToolWindowActionData.current
+
+        DisposableEffect(actionData, focusedSnapshot) {
+            actionData?.focusedSnapshot = focusedSnapshot
+            onDispose { actionData?.focusedSnapshot = null }
+        }
         val dependencies = remember(formatter, clipboardManager, platform) {
             PopupDependencies(
                 formatter = formatter,
@@ -83,7 +93,9 @@ internal fun Component(
         VerticalSplitLayout(
             first = {
                 Tree(
-                    modifier = Modifier.fillMaxSize().border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
+                    modifier = Modifier.fillMaxSize()
+                        .border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color)
+                        .onFocusChanged { focus -> snapshotsFocused = focus.hasFocus },
                     roots = component.filteredSnapshots,
                     formatter = formatter,
                     valuePopupItems = { valuePopup(it, dependencies) },

@@ -3,6 +3,7 @@
 
 package io.github.xlopec.tea.time.travel.plugin.ui
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -52,7 +53,7 @@ class SideToolWindowFactory : ToolWindowFactory, DumbAware {
 
         with(PluginLogger) {
             with(project) {
-                toolWindow.contentManager.addContent(ToolWindowContent(component))
+                toolWindow.contentManager.addContent(ToolWindowContent(component, toolWindow.disposable))
             }
         }
         environment.installResourcesDisposer(project, component)
@@ -99,5 +100,6 @@ private val Project.settingsMessages: Flow<UpdateDebugSettings>
 context(_: Logger, _: Project)
 private fun ToolWindowContent(
     component: Component<Message, State, Command>,
+    parentDisposable: Disposable,
 ): Content = ContentFactory.getInstance()
-    .createContent(PluginSwingAdapter(component.toStatesComponent()), null, false)
+    .createContent(PluginSwingAdapter(component.toStatesComponent(), parentDisposable), null, false)

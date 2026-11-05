@@ -33,6 +33,9 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -56,9 +59,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -140,8 +147,19 @@ internal fun Tree(
     onSnapshotSelected: (FilteredSnapshot) -> Unit = {},
     previewing: SnapshotId? = null,
 ) {
+    val focusRequester = remember { FocusRequester() }
+
+    // the tool window's snapshot actions need the tree focused, so pressing anywhere in it takes the focus
     Box(
         modifier = modifier
+            .focusRequester(focusRequester)
+            .focusable()
+            .pointerInput(focusRequester) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    focusRequester.requestFocus()
+                }
+            },
     ) {
         val state = rememberScrollState()
         val selection = remember { mutableStateOf<Any?>(null) }

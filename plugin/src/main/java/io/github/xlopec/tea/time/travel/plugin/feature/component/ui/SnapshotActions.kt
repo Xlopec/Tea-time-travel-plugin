@@ -1,0 +1,35 @@
+package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
+
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.xdebugger.impl.ui.tree.XDebuggerTree
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.integration.Message
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
+import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.model.isStarted
+import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowAction
+import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
+import io.github.xlopec.tea.time.travel.protocol.ComponentId
+
+internal class PreviewSnapshotAction : SnapshotAction(requiresServer = true, ::PreviewSnapshot)
+
+// acts on the snapshot selected in the focused snapshot tree of the selected component
+internal abstract class SnapshotAction(
+    private val requiresServer: Boolean,
+    private val message: (ComponentId, SnapshotId) -> Message,
+) : ToolWindowAction() {
+
+    override fun message(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): Message? {
+        // keys pressed in the state tree belong to it, even though the snapshot tree keeps its focus state
+        if (XDebuggerTree.getTree(e) != null || (requiresServer && !state.isStarted)) return null
+
+        val snapshotId = data.focusedSnapshot ?: return null
+        val component = state.debugger.selectedComponent?.let(state.debugger.components::get) ?: return null
+
+        return message(component.id, snapshotId).takeIf { component.snapshots.any { snapshot -> snapshot.meta.id == snapshotId } }
+    }
+}

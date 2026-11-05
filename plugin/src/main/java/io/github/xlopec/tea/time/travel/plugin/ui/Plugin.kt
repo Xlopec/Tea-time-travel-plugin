@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowExceptionHandler
 import com.google.gson.GsonBuilder
 import com.intellij.diagnostic.AttachmentFactory
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -90,21 +92,30 @@ context(logger: Logger, project: Project)
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun PluginSwingAdapter(
     component: (Flow<Message>) -> Flow<State>,
-) = ComposePanel()
-    .apply {
-        exceptionHandler = WindowExceptionHandler { th -> handleFatalException(component, th) }
-        background = null
-        setContent {
-            PluginTheme {
-                val platform = remember { Platform(project, logger) }
-                val stateTreeFactory = remember { { StateTree(project) } }
+    parentDisposable: Disposable,
+): ToolWindowPanel {
+    val actionData = ToolWindowActionData()
+    val content = ComposePanel()
+        .apply {
+            exceptionHandler = WindowExceptionHandler { th -> handleFatalException(component, th) }
+            background = null
+            setContent {
+                PluginTheme {
+                    val platform = remember { Platform(project, logger) }
+                    val stateTreeFactory = remember { { StateTree(project) } }
 
-                CompositionLocalProvider(LocalStateTreeFactory provides stateTreeFactory) {
-                    Plugin(platform, component)
+                    CompositionLocalProvider(
+                        LocalStateTreeFactory provides stateTreeFactory,
+                        LocalToolWindowActionData provides actionData,
+                    ) {
+                        Plugin(platform, component)
+                    }
                 }
             }
         }
-    }
+
+    return ToolWindowPanel(content, actionData, parentDisposable)
+}
 
 @Composable
 internal fun Plugin(
@@ -130,6 +141,13 @@ internal fun Plugin(
     state: State,
     handler: MessageHandler,
 ) {
+    val actionData = LocalToolWindowActionData.current
+
+    SideEffect {
+        actionData?.state = state
+        actionData?.handler = handler
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()

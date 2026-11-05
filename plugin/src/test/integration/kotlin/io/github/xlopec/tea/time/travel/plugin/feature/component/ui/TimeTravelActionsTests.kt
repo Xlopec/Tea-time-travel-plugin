@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,9 +34,12 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
+import io.github.xlopec.tea.time.travel.plugin.ui.LocalToolWindowActionData
+import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
 import io.github.xlopec.tea.time.travel.plugin.util.invoke
 import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Rule
@@ -120,6 +124,29 @@ class TimeTravelActionsTests {
         onNodeWithTag(Tag(TestMeta)).assert(SemanticsMatcher.keyNotDefined(StateDescription))
     }
 
+    @Test
+    fun `when user clicks a snapshot then tool window actions act on it`() = rule {
+        val actionData = ToolWindowActionData()
+        setComponent(actionData = actionData)
+
+        onNodeWithTag(Tag(TestMeta)).performClick()
+        awaitIdle()
+
+        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+    }
+
+    @Test
+    fun `when snapshots lose focus then tool window actions have no snapshot to act on`() = rule {
+        val actionData = ToolWindowActionData()
+        setComponent(actionData = actionData)
+
+        onNodeWithTag(Tag(TestMeta)).performClick()
+        onNode(hasSetTextAction()).performClick()
+        awaitIdle()
+
+        assertNull(actionData.focusedSnapshot)
+    }
+
     private suspend fun ComposeContentTestRule.pick(
         action: String,
     ) {
@@ -130,11 +157,12 @@ class TimeTravelActionsTests {
 
     private fun ComposeContentTestRule.setComponent(
         state: State = State(TestDebugger(), StartedTestServerStub),
+        actionData: ToolWindowActionData = ToolWindowActionData(),
     ): List<Message> {
         val messages = mutableListOf<Message>()
 
         setTestContent {
-            CompositionLocalProvider(LocalPlatform provides platform) {
+            CompositionLocalProvider(LocalPlatform provides platform, LocalToolWindowActionData provides actionData) {
                 Component(state, state.debugger.components.getValue(TestComponentId1), messages::add)
             }
         }
