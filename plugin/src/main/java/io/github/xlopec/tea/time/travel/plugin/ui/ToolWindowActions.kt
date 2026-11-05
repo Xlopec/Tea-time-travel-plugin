@@ -23,6 +23,8 @@ private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.RestartFromSnapshotRerunningCommands",
     "TeaTimeTravel.ReplaySnapshotMessage",
     "TeaTimeTravel.ResumeLive",
+    "TeaTimeTravel.RemoveSnapshot",
+    "TeaTimeTravel.RemoveAllSnapshots",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here

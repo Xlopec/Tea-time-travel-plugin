@@ -85,6 +85,22 @@
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt R"/>
         </action>
 
+        <action id="TeaTimeTravel.RemoveSnapshot"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.RemoveSnapshotAction"
+                text="Delete Snapshot"
+                description="Deletes the selected snapshot from the plugin">
+            <keyboard-shortcut keymap="$default" first-keystroke="DELETE"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="BACK_SPACE"/>
+        </action>
+
+        <action id="TeaTimeTravel.RemoveAllSnapshots"
+                class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.RemoveAllSnapshotsAction"
+                text="Delete All Snapshots"
+                description="Deletes all snapshots of the component from the plugin">
+            <keyboard-shortcut keymap="$default" first-keystroke="control DELETE"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta BACK_SPACE" replace-all="true"/>
+        </action>
+
         <group id="TeaTimeTravel.StateTreePopup">
             <reference ref="XDebugger.CopyValue"/>
             <reference ref="XDebugger.CopyName"/>

@@ -15,6 +15,8 @@ import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotMeta1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveAllSnapshots
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveSnapshots
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
@@ -104,6 +106,38 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
 
     fun `test resume is disabled while the app shows its live timeline`() {
         assertFalse(isEnabled("TeaTimeTravel.ResumeLive", ActionData(StartedState, focusedSnapshot = null)))
+    }
+
+    fun `test delete is bound to Delete and to Backspace on macOS`() {
+        assertEquals(listOf(Shortcut("DELETE")), shortcuts(DefaultKeymap, "TeaTimeTravel.RemoveSnapshot"))
+        assertEquals(setOf(Shortcut("DELETE"), Shortcut("BACK_SPACE")), shortcuts(MacKeymap, "TeaTimeTravel.RemoveSnapshot").toSet())
+    }
+
+    fun `test delete removes the focused snapshot even while the server is stopped`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.RemoveSnapshot", ActionData(State(StartedState.debugger), messages, TestSnapshotId1))
+
+        assertEquals(listOf<Message>(RemoveSnapshots(TestComponentId1, TestSnapshotId1)), messages)
+    }
+
+    fun `test delete all is bound to Delete with the platform modifier`() {
+        assertEquals(listOf(Shortcut("control DELETE")), shortcuts(DefaultKeymap, "TeaTimeTravel.RemoveAllSnapshots"))
+        assertEquals(listOf(Shortcut("meta BACK_SPACE")), shortcuts(MacKeymap, "TeaTimeTravel.RemoveAllSnapshots"))
+    }
+
+    fun `test delete all removes the snapshots of the focused tree even while the server is stopped`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.RemoveAllSnapshots", ActionData(State(StartedState.debugger), messages, TestSnapshotId1))
+
+        assertEquals(listOf<Message>(RemoveAllSnapshots(TestComponentId1)), messages)
+    }
+
+    fun `test deleting is disabled without a focused snapshot`() {
+        listOf("TeaTimeTravel.RemoveSnapshot", "TeaTimeTravel.RemoveAllSnapshots").forEach { id ->
+            assertFalse(id, isEnabled(id, ActionData(StartedState, focusedSnapshot = null)))
+        }
     }
 
     fun `test preview in app leaves keys pressed in the state tree to it`() {

@@ -3,6 +3,8 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.xdebugger.impl.ui.tree.XDebuggerTree
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveAllSnapshots
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveSnapshots
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
@@ -27,6 +29,10 @@ internal class RestartFromSnapshotRerunningCommandsAction : SnapshotAction(
 )
 
 internal class ReplaySnapshotMessageAction : SnapshotAction(requiresServer = true, ::ReplaySnapshotMessage)
+
+internal class RemoveSnapshotAction : SnapshotAction(requiresServer = false, ::RemoveSnapshots)
+
+internal class RemoveAllSnapshotsAction : SnapshotAction(requiresServer = false, { componentId, _ -> RemoveAllSnapshots(componentId) })
 
 internal class ResumeLiveAction : ToolWindowAction() {
 
