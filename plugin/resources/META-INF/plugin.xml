@@ -101,6 +101,22 @@
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta BACK_SPACE" replace-all="true"/>
         </action>
 
+        <action id="TeaTimeTravel.StartServer"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.StartServerAction"
+                text="Start Time Travel Server"
+                description="Starts the server debuggable apps connect to">
+            <keyboard-shortcut keymap="$default" first-keystroke="shift F10"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control R" replace-all="true"/>
+        </action>
+
+        <action id="TeaTimeTravel.StopServer"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.StopServerAction"
+                text="Stop Time Travel Server"
+                description="Stops the server debuggable apps connect to">
+            <keyboard-shortcut keymap="$default" first-keystroke="control F2"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta F2" replace-all="true"/>
+        </action>
+
         <group id="TeaTimeTravel.StateTreePopup">
             <reference ref="XDebugger.CopyValue"/>
             <reference ref="XDebugger.CopyName"/>

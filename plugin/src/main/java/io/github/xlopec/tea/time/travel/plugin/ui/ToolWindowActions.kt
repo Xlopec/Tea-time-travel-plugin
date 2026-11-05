@@ -10,9 +10,13 @@ import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.project.DumbAwareAction
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.MessageHandler
+import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
+import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.model.canStart
+import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import java.awt.BorderLayout
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -25,6 +29,8 @@ private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.ResumeLive",
     "TeaTimeTravel.RemoveSnapshot",
     "TeaTimeTravel.RemoveAllSnapshots",
+    "TeaTimeTravel.StartServer",
+    "TeaTimeTravel.StopServer",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here
@@ -55,6 +61,24 @@ internal class ToolWindowPanel(
     ) {
         sink[ToolWindowActionDataKey] = actionData
     }
+}
+
+internal class StartServerAction : ToolWindowAction() {
+
+    override fun message(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): Message? = StartServer.takeIf { state.canStart }
+}
+
+internal class StopServerAction : ToolWindowAction() {
+
+    override fun message(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): Message? = StopServer.takeIf { state.isStarted }
 }
 
 // the composition updates the data on the EDT, so the actions read it there

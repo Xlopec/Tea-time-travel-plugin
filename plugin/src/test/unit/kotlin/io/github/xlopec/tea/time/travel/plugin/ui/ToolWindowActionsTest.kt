@@ -8,6 +8,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.xdebugger.impl.ui.tree.XDebuggerTree
+import io.github.xlopec.tea.time.travel.plugin.data.InvalidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
@@ -21,6 +22,8 @@ import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.Rep
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.StateTree
+import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
+import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
@@ -132,6 +135,41 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         perform("TeaTimeTravel.RemoveAllSnapshots", ActionData(State(StartedState.debugger), messages, TestSnapshotId1))
 
         assertEquals(listOf<Message>(RemoveAllSnapshots(TestComponentId1)), messages)
+    }
+
+    fun `test start server is bound to the run keys`() {
+        assertEquals(listOf(Shortcut("shift F10")), shortcuts(DefaultKeymap, "TeaTimeTravel.StartServer"))
+        assertEquals(listOf(Shortcut("control R")), shortcuts(MacKeymap, "TeaTimeTravel.StartServer"))
+    }
+
+    fun `test start server starts the stopped server`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.StartServer", ActionData(State(StartedState.debugger), messages, focusedSnapshot = null))
+
+        assertEquals(listOf<Message>(StartServer), messages)
+    }
+
+    fun `test start server is disabled while the server runs or its settings are invalid`() {
+        assertFalse(isEnabled("TeaTimeTravel.StartServer", ActionData(StartedState, focusedSnapshot = null)))
+        assertFalse(isEnabled("TeaTimeTravel.StartServer", ActionData(State(InvalidTestSettings), focusedSnapshot = null)))
+    }
+
+    fun `test stop server is bound to the stop keys`() {
+        assertEquals(listOf(Shortcut("control F2")), shortcuts(DefaultKeymap, "TeaTimeTravel.StopServer"))
+        assertEquals(listOf(Shortcut("meta F2")), shortcuts(MacKeymap, "TeaTimeTravel.StopServer"))
+    }
+
+    fun `test stop server stops the running server`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.StopServer", ActionData(StartedState, messages, focusedSnapshot = null))
+
+        assertEquals(listOf<Message>(StopServer), messages)
+    }
+
+    fun `test stop server is disabled while the server is stopped`() {
+        assertFalse(isEnabled("TeaTimeTravel.StopServer", ActionData(State(StartedState.debugger), focusedSnapshot = null)))
     }
 
     fun `test deleting is disabled without a focused snapshot`() {
