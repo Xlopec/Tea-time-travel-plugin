@@ -13,6 +13,7 @@ internal class TestPlatform : Platform {
 
     // every popup shown, newest last
     val popups = mutableListOf<List<PopupItem>>()
+    var settingsOpened = 0
 
     override suspend fun chooseSessionFile(): File {
         TODO("Not yet implemented")
@@ -34,6 +35,6 @@ internal class TestPlatform : Platform {
     }
 
     override fun navigateToSettings() {
-        TODO("Not yet implemented")
+        settingsOpened++
     }
 }

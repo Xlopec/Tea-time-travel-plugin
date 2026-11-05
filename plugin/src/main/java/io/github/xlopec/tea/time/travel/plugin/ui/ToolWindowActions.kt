@@ -15,6 +15,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.model.canExport
 import io.github.xlopec.tea.time.travel.plugin.model.canStart
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import java.awt.BorderLayout
@@ -31,6 +32,9 @@ private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.RemoveAllSnapshots",
     "TeaTimeTravel.StartServer",
     "TeaTimeTravel.StopServer",
+    "TeaTimeTravel.ImportSession",
+    "TeaTimeTravel.ExportSession",
+    "TeaTimeTravel.OpenSettings",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here
@@ -38,6 +42,9 @@ internal class ToolWindowActionData {
     var state: State? = null
     var handler: MessageHandler = {}
     var focusedSnapshot: SnapshotId? = null
+    var importSession: () -> Unit = {}
+    var exportSession: () -> Unit = {}
+    var openSettings: () -> Unit = {}
 }
 
 internal val ToolWindowActionDataKey = DataKey.create<ToolWindowActionData>("TeaTimeTravel.ToolWindowActionData")
@@ -63,7 +70,34 @@ internal class ToolWindowPanel(
     }
 }
 
-internal class StartServerAction : ToolWindowAction() {
+internal class ImportSessionAction : ToolWindowAction() {
+
+    override fun operation(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): () -> Unit = data.importSession
+}
+
+internal class ExportSessionAction : ToolWindowAction() {
+
+    override fun operation(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): (() -> Unit)? = data.exportSession.takeIf { state.canExport }
+}
+
+internal class OpenSettingsAction : ToolWindowAction() {
+
+    override fun operation(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): () -> Unit = data.openSettings
+}
+
+internal class StartServerAction : MessageAction() {
 
     override fun message(
         e: AnActionEvent,
@@ -72,7 +106,7 @@ internal class StartServerAction : ToolWindowAction() {
     ): Message? = StartServer.takeIf { state.canStart }
 }
 
-internal class StopServerAction : ToolWindowAction() {
+internal class StopServerAction : MessageAction() {
 
     override fun message(
         e: AnActionEvent,
@@ -89,23 +123,38 @@ internal abstract class ToolWindowAction : DumbAwareAction() {
     override fun update(
         e: AnActionEvent,
     ) {
-        e.presentation.isEnabled = message(e) != null
+        e.presentation.isEnabled = operation(e) != null
     }
 
     override fun actionPerformed(
         e: AnActionEvent,
     ) {
-        val data = e.getData(ToolWindowActionDataKey) ?: return
-        message(e)?.let(data.handler)
+        operation(e)?.invoke()
     }
 
-    private fun message(
+    private fun operation(
         e: AnActionEvent,
-    ): Message? {
+    ): (() -> Unit)? {
         val data = e.getData(ToolWindowActionDataKey) ?: return null
         val state = data.state ?: return null
-        return message(e, data, state)
+        return operation(e, data, state)
     }
+
+    // null disables the action
+    protected abstract fun operation(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): (() -> Unit)?
+}
+
+internal abstract class MessageAction : ToolWindowAction() {
+
+    final override fun operation(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): (() -> Unit)? = message(e, data, state)?.let { message -> { data.handler(message) } }
 
     protected abstract fun message(
         e: AnActionEvent,

@@ -117,6 +117,21 @@
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta F2" replace-all="true"/>
         </action>
 
+        <action id="TeaTimeTravel.ImportSession"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.ImportSessionAction"
+                text="Import Time Travel Session"
+                description="Imports snapshots saved to a file"/>
+
+        <action id="TeaTimeTravel.ExportSession"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.ExportSessionAction"
+                text="Export Time Travel Session"
+                description="Saves the snapshots to a file"/>
+
+        <action id="TeaTimeTravel.OpenSettings"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.OpenSettingsAction"
+                text="Time Travel Settings"
+                description="Opens the time travel plugin settings"/>
+
         <group id="TeaTimeTravel.StateTreePopup">
             <reference ref="XDebugger.CopyValue"/>
             <reference ref="XDebugger.CopyName"/>

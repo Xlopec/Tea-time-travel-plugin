@@ -12,7 +12,7 @@ import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
-import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowAction
+import io.github.xlopec.tea.time.travel.plugin.ui.MessageAction
 import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 
@@ -34,7 +34,7 @@ internal class RemoveSnapshotAction : SnapshotAction(requiresServer = false, ::R
 
 internal class RemoveAllSnapshotsAction : SnapshotAction(requiresServer = false, { componentId, _ -> RemoveAllSnapshots(componentId) })
 
-internal class ResumeLiveAction : ToolWindowAction() {
+internal class ResumeLiveAction : MessageAction() {
 
     override fun message(
         e: AnActionEvent,
@@ -50,7 +50,7 @@ internal class ResumeLiveAction : ToolWindowAction() {
 internal abstract class SnapshotAction(
     private val requiresServer: Boolean,
     private val message: (ComponentId, SnapshotId) -> Message,
-) : ToolWindowAction() {
+) : MessageAction() {
 
     override fun message(
         e: AnActionEvent,

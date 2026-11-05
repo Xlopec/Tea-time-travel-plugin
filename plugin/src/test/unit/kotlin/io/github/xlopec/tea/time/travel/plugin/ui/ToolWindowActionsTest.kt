@@ -172,6 +172,41 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         assertFalse(isEnabled("TeaTimeTravel.StopServer", ActionData(State(StartedState.debugger), focusedSnapshot = null)))
     }
 
+    fun `test session and settings actions have no default shortcuts`() {
+        listOf("TeaTimeTravel.ImportSession", "TeaTimeTravel.ExportSession", "TeaTimeTravel.OpenSettings").forEach { id ->
+            assertEquals(id, listOf<KeyboardShortcut>(), shortcuts(DefaultKeymap, id))
+            assertEquals(id, listOf<KeyboardShortcut>(), shortcuts(MacKeymap, id))
+        }
+    }
+
+    fun `test import session asks the tool window to import a session`() {
+        var imports = 0
+
+        perform("TeaTimeTravel.ImportSession", ActionData(State(ValidTestSettings), focusedSnapshot = null).apply { importSession = { imports++ } })
+
+        assertEquals(1, imports)
+    }
+
+    fun `test export session asks the tool window to export the sessions`() {
+        var exports = 0
+
+        perform("TeaTimeTravel.ExportSession", ActionData(StartedState, focusedSnapshot = null).apply { exportSession = { exports++ } })
+
+        assertEquals(1, exports)
+    }
+
+    fun `test export session is disabled without components`() {
+        assertFalse(isEnabled("TeaTimeTravel.ExportSession", ActionData(State(ValidTestSettings), focusedSnapshot = null)))
+    }
+
+    fun `test open settings asks the tool window to open the plugin settings`() {
+        var opened = 0
+
+        perform("TeaTimeTravel.OpenSettings", ActionData(State(ValidTestSettings), focusedSnapshot = null).apply { openSettings = { opened++ } })
+
+        assertEquals(1, opened)
+    }
+
     fun `test deleting is disabled without a focused snapshot`() {
         listOf("TeaTimeTravel.RemoveSnapshot", "TeaTimeTravel.RemoveAllSnapshots").forEach { id ->
             assertFalse(id, isEnabled(id, ActionData(StartedState, focusedSnapshot = null)))

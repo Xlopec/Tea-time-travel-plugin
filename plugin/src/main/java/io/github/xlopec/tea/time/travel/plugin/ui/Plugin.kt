@@ -141,11 +141,22 @@ internal fun Plugin(
     state: State,
     handler: MessageHandler,
 ) {
+    val scope = rememberCoroutineScope()
+    val platform = LocalPlatform.current
+    val importSession = { scope.launch { handler(ImportSession(platform.chooseSessionFile())) }; Unit }
+    val exportSession = {
+        scope.launch { platform.chooseExportSessionDirectory(state.debugger.componentIds)?.also(handler::invoke) }
+        Unit
+    }
+    val openSettings = { scope.launch { platform.navigateToSettings() }; Unit }
     val actionData = LocalToolWindowActionData.current
 
     SideEffect {
         actionData?.state = state
         actionData?.handler = handler
+        actionData?.importSession = importSession
+        actionData?.exportSession = exportSession
+        actionData?.openSettings = openSettings
     }
 
     Column(
@@ -178,19 +189,12 @@ internal fun Plugin(
                 handler = handler
             )
 
-            val scope = rememberCoroutineScope()
-            val platform = LocalPlatform.current
-
             ActionsMenu(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                onImportSession = { scope.launch { handler(ImportSession(platform.chooseSessionFile())) } },
-                onExportSession = {
-                    scope.launch {
-                        platform.chooseExportSessionDirectory(state.debugger.componentIds)?.also(handler::invoke)
-                    }
-                },
+                onImportSession = importSession,
+                onExportSession = exportSession,
                 onServerAction = { handler(if (state.isStarted) StopServer else StartServer) },
-                onSettingsAction = { scope.launch { platform.navigateToSettings() } },
+                onSettingsAction = openSettings,
                 state = state,
             )
         }
