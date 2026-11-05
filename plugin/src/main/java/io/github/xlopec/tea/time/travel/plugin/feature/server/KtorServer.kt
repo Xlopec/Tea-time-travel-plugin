@@ -123,6 +123,8 @@ private fun ServerEngine(
     ) {
 
         install(CallLogging) {
+            // colors make it install jansi, which replaces System.out of the whole IDE
+            disableDefaultColors()
             level = Level.INFO
             filter { call -> call.request.path().startsWith("/") }
         }
