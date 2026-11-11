@@ -1,0 +1,201 @@
+package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId2
+import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
+import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp2
+import io.github.xlopec.tea.time.travel.plugin.data.TestUserValue
+import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
+import io.github.xlopec.tea.time.travel.plugin.environment.TestPlatform
+import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
+import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
+import io.github.xlopec.tea.time.travel.plugin.model.Debugger
+import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
+import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
+import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
+import io.github.xlopec.tea.time.travel.plugin.ui.LocalToolWindowActionData
+import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
+import io.github.xlopec.tea.time.travel.plugin.util.invoke
+import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
+import kotlin.test.assertEquals
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalTestApi::class)
+class SnapshotTreeKeyboardTests {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val actionData = ToolWindowActionData()
+
+    @Test
+    fun `when user presses Down on a collapsed snapshot then the next snapshot is selected`() = rule {
+        setComponent()
+        collapse(Meta1)
+
+        press(Key.DirectionDown)
+
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+        onNodeWithTag(Tag(Meta1)).assertIsNotSelected()
+        assertEquals(TestSnapshotId2, actionData.focusedSnapshot)
+    }
+
+    @Test
+    fun `when user presses Up then the previous snapshot is selected`() = rule {
+        setComponent()
+        collapse(Meta2)
+
+        press(Key.DirectionUp)
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+    }
+
+    @Test
+    fun `when user presses Down on an expanded snapshot then its first child is selected and actions keep acting on the snapshot`() =
+        rule {
+            setComponent()
+            onNodeWithTag(Tag(Meta1)).performClick()
+
+            press(Key.DirectionDown)
+
+            onNodeWithTag(MessageTag1).assertIsSelected()
+            assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+        }
+
+    @Test
+    fun `when user presses Up below an expanded snapshot then the last visible row of that snapshot is selected`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+        collapse(Meta2)
+
+        press(Key.DirectionUp)
+
+        onNodeWithTag(Tag(CollectionWrapper())).assertIsSelected()
+        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+    }
+
+    @Test
+    fun `when user presses Enter on a snapshot then it collapses and expands`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+
+        press(Key.Enter)
+        onNodeWithTag(MessageTag1).assertDoesNotExist()
+
+        press(Key.Enter)
+        onNodeWithTag(MessageTag1).assertExists()
+    }
+
+    @Test
+    fun `when user presses Left on an expanded snapshot then it collapses`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+
+        press(Key.DirectionLeft)
+
+        onNodeWithTag(MessageTag1).assertDoesNotExist()
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+    }
+
+    @Test
+    fun `when user presses Right on a collapsed snapshot then it expands and then its first child is selected`() = rule {
+        setComponent()
+        collapse(Meta1)
+
+        press(Key.DirectionRight)
+        onNodeWithTag(MessageTag1).assertExists()
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+
+        press(Key.DirectionRight)
+        onNodeWithTag(MessageTag1).assertIsSelected()
+    }
+
+    @Test
+    fun `when user presses Left on a child then its parent is selected`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+        onNodeWithTag(MessageTag1).performClick()
+
+        press(Key.DirectionLeft)
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+    }
+
+    @Test
+    fun `when user clicks a child of a snapshot then actions act on that snapshot`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+        collapse(Meta2)
+        onNodeWithTag(MessageTag1).performClick()
+        awaitIdle()
+
+        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+    }
+
+    // a click selects the snapshot and toggles it, so the second one leaves it selected and collapsed
+    private fun ComposeContentTestRule.collapse(
+        meta: SnapshotMeta,
+    ) {
+        onNodeWithTag(Tag(meta)).performClick()
+        onNodeWithTag(Tag(meta)).performClick()
+    }
+
+    private suspend fun ComposeContentTestRule.press(
+        key: Key,
+    ) {
+        onNodeWithTag(Tag(Meta1)).performKeyInput { pressKey(key) }
+        awaitIdle()
+    }
+
+    private fun ComposeContentTestRule.setComponent() {
+        val state = State(TestDebugger(), StartedTestServerStub)
+
+        setTestContent {
+            CompositionLocalProvider(LocalPlatform provides TestPlatform(), LocalToolWindowActionData provides actionData) {
+                Component(state, state.debugger.components.getValue(TestComponentId1)) {}
+            }
+        }
+    }
+}
+
+private val Meta1 = SnapshotMeta(TestSnapshotId1, TestTimestamp1)
+private val Meta2 = SnapshotMeta(TestSnapshotId2, TestTimestamp2)
+private val MessageTag1 = Tag(StringWrapper("message 1"))
+
+private fun TestDebugger() = Debugger(
+    settings = ValidTestSettings,
+    components = persistentMapOf(
+        TestComponentId1 to DebuggableComponent(
+            id = TestComponentId1,
+            state = StringWrapper("live state"),
+            snapshots = persistentListOf(
+                OriginalSnapshot(Meta1, StringWrapper("message 1"), StringWrapper("state 1"), CollectionWrapper()),
+                OriginalSnapshot(Meta2, StringWrapper("message 2"), TestUserValue, CollectionWrapper()),
+            ),
+            filteredSnapshots = persistentListOf(
+                FilteredSnapshot(Meta1, StringWrapper("message 1"), StringWrapper("state 1"), CollectionWrapper()),
+                FilteredSnapshot(Meta2, StringWrapper("message 2"), TestUserValue, CollectionWrapper()),
+            ),
+        ),
+    ),
+)

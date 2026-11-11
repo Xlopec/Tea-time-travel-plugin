@@ -34,10 +34,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,21 +53,30 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +103,6 @@ import org.jetbrains.jewel.ui.icons.AllIconsKeys
 import org.jetbrains.jewel.ui.theme.treeStyle
 
 typealias TreeFormatter = (Value) -> String
-typealias TreeSelectionState = MutableState<Any?>
 
 internal fun Tag(
     value: Value,
@@ -106,6 +115,45 @@ internal fun Tag(
 internal val LocalInitialExpandState = compositionLocalOf { false }
 private val LocalTreeFormatter = compositionLocalOf<TreeFormatter> { error("TreeFormatter wasn't provided") }
 
+// a node's place in a tree, its root followed by the child indices
+internal data class NodeKey(
+    val root: Any,
+    val path: List<Int> = emptyList(),
+) {
+    val parent: NodeKey?
+        get() = if (path.isEmpty()) null else NodeKey(root, path.dropLast(1))
+
+    fun child(
+        index: Int,
+    ) = NodeKey(root, path + index)
+}
+
+internal class TreeState(
+    private val initiallyExpanded: Boolean,
+) {
+    var selected by mutableStateOf<NodeKey?>(null)
+    private val expanded = mutableStateMapOf<NodeKey, Boolean>()
+
+    fun isExpanded(
+        key: NodeKey,
+    ) = expanded[key] ?: initiallyExpanded
+
+    fun setExpanded(
+        key: NodeKey,
+        isExpanded: Boolean,
+    ) {
+        expanded[key] = isExpanded
+    }
+}
+
+@Composable
+internal fun rememberTreeState(
+    key: Any? = null,
+): TreeState {
+    val initiallyExpanded = LocalInitialExpandState.current
+    return remember(key) { TreeState(initiallyExpanded) }
+}
+
 @Composable
 internal fun Tree(
     modifier: Modifier = Modifier,
@@ -117,7 +165,7 @@ internal fun Tree(
         modifier = modifier
     ) {
         val state = rememberScrollState()
-        val selection = remember { mutableStateOf<Any?>(null) }
+        val treeState = rememberTreeState()
 
         Column(modifier = Modifier.fillMaxSize().verticalScroll(state)) {
             CompositionLocalProvider(LocalTreeFormatter provides formatter) {
@@ -126,7 +174,7 @@ internal fun Tree(
                     style = JewelTheme.defaultTextStyle.copy(fontWeight = FontWeight.SemiBold),
                     text = "State"
                 )
-                SubTree(root, 0, formatter(root), selection, valuePopupItems)
+                SubTree(root, NodeKey(StateTreeRoot), 0, formatter(root), treeState, valuePopupItems)
             }
         }
 
@@ -137,6 +185,8 @@ internal fun Tree(
     }
 }
 
+private const val StateTreeRoot = "state"
+
 @Composable
 internal fun Tree(
     modifier: Modifier = Modifier,
@@ -144,7 +194,7 @@ internal fun Tree(
     formatter: TreeFormatter,
     valuePopupItems: (Value) -> List<PopupItem>,
     snapshotPopupItems: (FilteredSnapshot) -> List<PopupItem>,
-    onSnapshotSelected: (FilteredSnapshot) -> Unit = {},
+    treeState: TreeState,
     previewing: SnapshotId? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -152,6 +202,7 @@ internal fun Tree(
     // the tool window's snapshot actions need the tree focused, so pressing anywhere in it takes the focus
     Box(
         modifier = modifier
+            .onKeyEvent { event -> event.type == KeyEventType.KeyDown && treeState.navigate(event.key, treeState.visibleRows(roots)) }
             .focusRequester(focusRequester)
             .focusable()
             .pointerInput(focusRequester) {
@@ -162,7 +213,6 @@ internal fun Tree(
             },
     ) {
         val state = rememberScrollState()
-        val selection = remember { mutableStateOf<Any?>(null) }
 
         Column(modifier = Modifier.fillMaxSize().verticalScroll(state)) {
             CompositionLocalProvider(LocalTreeFormatter provides formatter) {
@@ -176,10 +226,9 @@ internal fun Tree(
                     SnapshotSubTree(
                         root,
                         root.meta.id == previewing,
-                        selection,
+                        treeState,
                         valuePopupItems,
                         snapshotPopupItems,
-                        onSnapshotSelected,
                     )
                 }
             }
@@ -194,143 +243,195 @@ internal fun Tree(
     }
 }
 
+private class VisibleRow(
+    val key: NodeKey,
+    val isExpandable: Boolean,
+)
+
+private fun TreeState.visibleRows(
+    roots: List<FilteredSnapshot>,
+): List<VisibleRow> = buildList {
+    fun addRows(
+        key: NodeKey,
+        children: List<Value>,
+    ) {
+        add(VisibleRow(key, children.isNotEmpty()))
+
+        if (children.isNotEmpty() && isExpanded(key)) {
+            children.forEachIndexed { index, child -> addRows(key.child(index), child.children) }
+        }
+    }
+
+    roots.forEach { root -> addRows(NodeKey(root.meta.id), root.sections.map { (_, value) -> value }) }
+}
+
+// the IDE's tree keys: arrows move, Right and Left also expand and collapse, Enter toggles
+private fun TreeState.navigate(
+    key: Key,
+    rows: List<VisibleRow>,
+): Boolean {
+    val index = rows.indexOfFirst { row -> row.key == selected }
+    val row = rows.getOrNull(index)
+
+    return when (key) {
+        Key.DirectionDown -> select(rows.getOrNull(index + 1))
+        Key.DirectionUp -> select(rows.getOrNull(maxOf(index - 1, 0)))
+        Key.DirectionRight -> row != null && expandOrSelectChild(row, rows.getOrNull(index + 1))
+        Key.DirectionLeft -> row != null && collapseOrSelectParent(row, rows)
+        Key.Enter -> row != null && row.isExpandable && true.also { setExpanded(row.key, !isExpanded(row.key)) }
+        else -> false
+    }
+}
+
+private fun TreeState.expandOrSelectChild(
+    row: VisibleRow,
+    next: VisibleRow?,
+): Boolean = when {
+    !row.isExpandable -> false
+    isExpanded(row.key) -> select(next)
+    else -> true.also { setExpanded(row.key, true) }
+}
+
+private fun TreeState.collapseOrSelectParent(
+    row: VisibleRow,
+    rows: List<VisibleRow>,
+): Boolean = if (row.isExpandable && isExpanded(row.key)) {
+    true.also { setExpanded(row.key, false) }
+} else {
+    select(rows.firstOrNull { parent -> parent.key == row.key.parent })
+}
+
+private fun TreeState.select(
+    row: VisibleRow?,
+): Boolean {
+    selected = row?.key ?: return false
+    return true
+}
+
+private val FilteredSnapshot.sections: List<Pair<String, Value>>
+    get() = if (message == null && state == null) {
+        emptyList()
+    } else {
+        listOfNotNull(message?.let { "Message" to it }, state?.let { "State" to it }, commands?.let { "Commands" to it })
+    }
+
+private val Value.children: List<Value>
+    get() = when (this) {
+        is Ref -> properties.map { property -> property.v }
+        is CollectionWrapper -> items
+        is StringWrapper, is CharWrapper, is NumberWrapper, is BooleanWrapper, Null -> emptyList()
+    }
+
 @Composable
 private fun SubTree(
     value: Value,
+    key: NodeKey,
     level: Int,
     text: String,
-    state: TreeSelectionState,
+    state: TreeState,
     valuePopupItems: (Value) -> List<PopupItem>,
 ) = when (value) {
     is StringWrapper, is CharWrapper, is NumberWrapper, is BooleanWrapper, Null -> LeafNode(
         modifier = Modifier.fillMaxWidth().testTag(Tag(value)),
+        key = key,
         level = level,
         text = text,
         icon = AllIconsKeys.Nodes.Property,
-        node = value,
         state = state,
         popupItems = { valuePopupItems(value) },
     )
 
-    is CollectionWrapper -> CollectionSubTree(value, level, text, state, valuePopupItems)
-    is Ref -> ReferenceSubTree(level, text, value, state, valuePopupItems)
+    is CollectionWrapper -> CollectionSubTree(value, key, level, text, state, valuePopupItems)
+    is Ref -> ReferenceSubTree(key, level, text, value, state, valuePopupItems)
 }
 
 @Composable
 private fun SnapshotSubTree(
     snapshot: FilteredSnapshot,
     isPreviewed: Boolean,
-    state: TreeSelectionState,
+    state: TreeState,
     valuePopupItems: (Value) -> List<PopupItem>,
     snapshotPopupItems: (FilteredSnapshot) -> List<PopupItem>,
-    onSnapshotSelected: (FilteredSnapshot) -> Unit,
 ) {
-    val expanded = LocalInitialExpandState.current
-    val expandState = remember { mutableStateOf(expanded) }
+    val key = NodeKey(snapshot.meta.id)
+    val sections = snapshot.sections
     val text = toReadableString(snapshot)
     val modifier = Modifier.fillMaxWidth().testTag(Tag(snapshot.meta))
         .then(if (isPreviewed) Modifier.semantics { stateDescription = "Previewed in app" } else Modifier)
     val icon = if (isPreviewed) AllIconsKeys.Actions.Preview else AllIconsKeys.FileTypes.Any_type
 
-    if (snapshot.message == null && snapshot.state == null) {
+    if (sections.isEmpty()) {
         LeafNode(
             modifier = modifier,
+            key = key,
             level = 0,
             text = text,
             icon = icon,
-            node = snapshot,
             state = state,
             popupItems = { snapshotPopupItems(snapshot) },
-            onSelect = { onSnapshotSelected(snapshot) },
         )
     } else {
         ExpandableNode(
             modifier = modifier,
+            key = key,
             level = 0,
             text = text,
             icon = icon,
-            node = snapshot,
             state = state,
-            expandedState = expandState,
             popupItems = { snapshotPopupItems(snapshot) },
-            onSelect = { onSnapshotSelected(snapshot) },
         )
     }
 
-    if (expandState.value) {
+    if (sections.isNotEmpty() && state.isExpanded(key)) {
         val formatter = LocalTreeFormatter.current
 
-        if (snapshot.message != null) {
-
+        sections.forEachIndexed { index, (title, value) ->
             Text(
                 style = JewelTheme.defaultTextStyle.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.fillMaxWidth().indentLevel(1),
-                text = "Message"
+                text = title,
             )
 
-            SubTree(snapshot.message, 1, formatter(snapshot.message), state, valuePopupItems)
-        }
-
-        if (snapshot.state != null) {
-            Text(
-                style = JewelTheme.defaultTextStyle.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.fillMaxWidth().indentLevel(1),
-                text = "State"
-            )
-
-            SubTree(snapshot.state, 1, formatter(snapshot.state), state, valuePopupItems)
-        }
-
-        if (snapshot.commands != null) {
-            Text(
-                style = JewelTheme.defaultTextStyle.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.fillMaxWidth().indentLevel(1),
-                text = "Commands"
-            )
-
-            SubTree(snapshot.commands, 1, formatter(snapshot.commands), state, valuePopupItems)
+            SubTree(value, key.child(index), 1, formatter(value), state, valuePopupItems)
         }
     }
 }
 
 @Composable
 private fun ReferenceSubTree(
+    key: NodeKey,
     level: Int,
     text: String,
     ref: Ref,
-    state: TreeSelectionState,
+    state: TreeState,
     valuePopupItems: (Value) -> List<PopupItem>,
 ) {
     if (ref.properties.isEmpty()) {
         LeafNode(
             modifier = Modifier.fillMaxWidth().testTag(Tag(ref)),
+            key = key,
             level = level,
             text = text,
             icon = AllIconsKeys.Nodes.Class,
-            node = ref,
             state = state,
             popupItems = { valuePopupItems(ref) },
         )
     } else {
-        val expanded = LocalInitialExpandState.current
-        val expandState = remember { mutableStateOf(expanded) }
-
         ExpandableNode(
             modifier = Modifier.fillMaxWidth().testTag(Tag(ref)),
+            key = key,
             level = level,
             text = text,
             icon = AllIconsKeys.Nodes.Class,
-            node = ref,
             state = state,
-            expandedState = expandState,
             popupItems = { valuePopupItems(ref) },
         )
 
-        if (expandState.value) {
+        if (state.isExpanded(key)) {
             val formatter = LocalTreeFormatter.current
 
-            ref.properties.forEach {
-                SubTree(it.v, level + 1, "${it.name}=${formatter(it.v)}", state, valuePopupItems)
+            ref.properties.forEachIndexed { index, property ->
+                SubTree(property.v, key.child(index), level + 1, "${property.name}=${formatter(property.v)}", state, valuePopupItems)
             }
         }
     }
@@ -339,41 +440,38 @@ private fun ReferenceSubTree(
 @Composable
 private fun CollectionSubTree(
     collection: CollectionWrapper,
+    key: NodeKey,
     level: Int,
     text: String,
-    state: TreeSelectionState,
+    state: TreeState,
     valuePopupItems: (Value) -> List<PopupItem>,
 ) {
     if (collection.items.isEmpty()) {
         LeafNode(
             modifier = Modifier.fillMaxWidth().testTag(Tag(collection)),
+            key = key,
             level = level,
             text = text,
             icon = AllIconsKeys.Nodes.Property,
-            node = collection,
             state = state,
             popupItems = { valuePopupItems(collection) },
         )
     } else {
-        val expanded = LocalInitialExpandState.current
-        val expandState = remember { mutableStateOf(expanded) }
-
         ExpandableNode(
             modifier = Modifier.fillMaxWidth().testTag(Tag(collection)),
+            key = key,
             level = level,
             text = text,
             icon = AllIconsKeys.Nodes.Property,
-            node = collection,
             state = state,
-            expandedState = expandState,
             popupItems = { valuePopupItems(collection) },
         )
 
-        if (expandState.value) {
+        if (state.isExpanded(key)) {
             val formatter = LocalTreeFormatter.current
 
             collection.items.forEachIndexed { index, value ->
-                SubTree(value, level + 1, "[$index] = ${formatter(value)}", state, valuePopupItems)
+                SubTree(value, key.child(index), level + 1, "[$index] = ${formatter(value)}", state, valuePopupItems)
             }
         }
     }
@@ -381,63 +479,56 @@ private fun CollectionSubTree(
 
 @Composable
 private fun LeafNode(
+    key: NodeKey,
     level: Int,
     text: String,
     icon: IconKey,
-    node: Any,
-    state: TreeSelectionState,
+    state: TreeState,
     popupItems: () -> List<PopupItem>,
     modifier: Modifier = Modifier,
-    onSelect: () -> Unit = {},
-) {
-    val platform = LocalPlatform.current
-
-    BoxWithConstraints(modifier = modifier) {
-        TreeRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selected(state.value === node)
-                .indentLevel(level)
-                // TODO: should handle both left and right clicks
-                .clickable { event ->
-                    state.value = node
-                    onSelect()
-
-                    if (isSecondaryPressed) {
-                        platform.showPopup(popupItems(), event)
-                    }
-                },
-            text = text,
-            icon = icon,
-        )
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ExpandableNode(
-    level: Int,
-    text: String,
-    icon: IconKey,
-    node: Any,
-    state: TreeSelectionState,
-    expandedState: MutableState<Boolean>,
-    popupItems: () -> List<PopupItem>,
-    modifier: Modifier = Modifier,
-    onSelect: () -> Unit = {},
 ) {
     val platform = LocalPlatform.current
 
     TreeRow(
         modifier = modifier
-            .selected(state.value === node)
+            .selected(state.selected == key)
+            .indentLevel(level)
+            // TODO: should handle both left and right clicks
+            .clickable { event ->
+                state.selected = key
+
+                if (isSecondaryPressed) {
+                    platform.showPopup(popupItems(), event)
+                }
+            },
+        text = text,
+        icon = icon,
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ExpandableNode(
+    key: NodeKey,
+    level: Int,
+    text: String,
+    icon: IconKey,
+    state: TreeState,
+    popupItems: () -> List<PopupItem>,
+    modifier: Modifier = Modifier,
+) {
+    val platform = LocalPlatform.current
+    val isExpanded = state.isExpanded(key)
+
+    TreeRow(
+        modifier = modifier
+            .selected(state.selected == key)
             .indentLevel(level)
             .clickable { event ->
-                state.value = node
-                onSelect()
+                state.selected = key
 
                 if (isPrimaryPressed) {
-                    expandedState.value = !expandedState.value
+                    state.setExpanded(key, !isExpanded)
                 } else if (isSecondaryPressed) {
                     platform.showPopup(popupItems(), event)
                 }
@@ -446,8 +537,8 @@ private fun ExpandableNode(
         icon = icon,
         leadingIcon = {
             Icon(
-                key = if (expandedState.value) AllIconsKeys.General.ChevronDown else AllIconsKeys.General.ChevronRight,
-                contentDescription = null
+                key = if (isExpanded) AllIconsKeys.General.ChevronDown else AllIconsKeys.General.ChevronRight,
+                contentDescription = null,
             )
         },
     )
@@ -479,10 +570,19 @@ private fun TreeRow(
     }
 }
 
+// keys move the selection, so the selected row scrolls into view
 @Composable
 private fun Modifier.selected(
     isSelected: Boolean,
-) = background(if (isSelected) JewelTheme.treeStyle.colors.backgroundSelected else Color.Unspecified)
+): Modifier {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(isSelected) { if (isSelected) bringIntoViewRequester.bringIntoView() }
+
+    return bringIntoViewRequester(bringIntoViewRequester)
+        .semantics { selected = isSelected }
+        .background(if (isSelected) JewelTheme.treeStyle.colors.backgroundSelected else Color.Unspecified)
+}
 
 private fun Modifier.indentLevel(
     level: Int,

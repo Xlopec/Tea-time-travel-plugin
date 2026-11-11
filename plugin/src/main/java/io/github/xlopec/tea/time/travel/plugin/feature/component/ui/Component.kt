@@ -73,7 +73,8 @@ internal fun Component(
             if (state.debugger.settings.isDetailedOutput) ::toReadableStringLong else ::toReadableStringShort
         val clipboardManager = LocalClipboardManager.current
         val platform = LocalPlatform.current
-        var selectedSnapshotId by remember(component.id) { mutableStateOf<SnapshotId?>(null) }
+        val treeState = rememberTreeState(component.id)
+        val selectedSnapshotId = treeState.selected?.root as? SnapshotId
         var snapshotsFocused by remember { mutableStateOf(false) }
         val focusedSnapshot = selectedSnapshotId.takeIf { snapshotsFocused }
         val actionData = LocalToolWindowActionData.current
@@ -100,7 +101,7 @@ internal fun Component(
                     formatter = formatter,
                     valuePopupItems = { valuePopup(it, dependencies) },
                     snapshotPopupItems = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) },
-                    onSnapshotSelected = { selectedSnapshotId = it.meta.id },
+                    treeState = treeState,
                     previewing = component.previewing,
                 )
             },
