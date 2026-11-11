@@ -2,6 +2,7 @@ package io.github.xlopec.tea.time.travel.plugin.environment
 
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.PopupItem
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.ExportSessions
+import io.github.xlopec.tea.time.travel.plugin.integration.ActionTooltip
 import io.github.xlopec.tea.time.travel.plugin.integration.Platform
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
@@ -37,4 +38,8 @@ internal class TestPlatform : Platform {
     override fun navigateToSettings() {
         settingsOpened++
     }
+
+    override fun actionTooltip(
+        actionId: String,
+    ) = ActionTooltip("$actionId text", "$actionId shortcut")
 }

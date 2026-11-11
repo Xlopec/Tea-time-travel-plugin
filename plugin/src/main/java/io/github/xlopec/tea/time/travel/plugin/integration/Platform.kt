@@ -9,6 +9,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -53,7 +54,17 @@ internal interface Platform {
     )
 
     fun navigateToSettings()
+
+    // read when shown, so it follows keymap changes
+    fun actionTooltip(
+        actionId: String,
+    ): ActionTooltip
 }
+
+internal data class ActionTooltip(
+    val text: String,
+    val shortcut: String?,
+)
 
 internal fun Platform(
     project: Project,
@@ -120,6 +131,13 @@ private class PlatformImpl(
 
     override fun navigateToSettings() = ApplicationManager.getApplication().invokeLater {
         ShowSettingsUtil.getInstance().showSettingsDialog(project, PluginSettings::class.java)
+    }
+
+    override fun actionTooltip(
+        actionId: String,
+    ): ActionTooltip {
+        val action = ActionManager.getInstance().getAction(actionId)
+        return ActionTooltip(action.templateText, KeymapUtil.getFirstKeyboardShortcutText(action).ifEmpty { null })
     }
 
     private val Project.baseVirtualDir: VirtualFile?

@@ -16,6 +16,7 @@
 
 package io.github.xlopec.tea.time.travel.plugin.feature.info
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import arrow.core.NonEmptyList
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.MessageHandler
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.ui.ActionTooltip
 import java.util.Locale
 import org.jetbrains.jewel.ui.component.ActionButton
 import org.jetbrains.jewel.ui.component.Icon
@@ -96,6 +98,7 @@ private fun String.lowercase() = replaceFirstChar { it.lowercase(Locale.getDefau
 
 private fun serverRunningContent() = InfoViewContent(description = "There are no attached components yet")
 
+@OptIn(ExperimentalFoundationApi::class)
 private fun serverCanRunContent(handler: MessageHandler): InfoViewContent {
     val text = buildAnnotatedString {
         append("Debug server isn't running. Press ")
@@ -109,7 +112,8 @@ private fun serverCanRunContent(handler: MessageHandler): InfoViewContent {
         ) {
             ActionButton(
                 modifier = Modifier.fillMaxSize(),
-                onClick = { handler(StartServer) }
+                onClick = { handler(StartServer) },
+                tooltip = { ActionTooltip("TeaTimeTravel.StartServer") },
             ) {
                 Icon(
                     key = AllIconsKeys.Actions.Execute,
@@ -117,7 +121,7 @@ private fun serverCanRunContent(handler: MessageHandler): InfoViewContent {
                     contentDescription = "Start server"
                 )
             }
-        }
+        },
     )
 
     return InfoViewContent(description = text, inlineContent = inlineContent)
