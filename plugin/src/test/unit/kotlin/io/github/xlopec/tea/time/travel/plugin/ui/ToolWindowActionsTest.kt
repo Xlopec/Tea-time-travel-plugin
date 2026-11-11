@@ -32,9 +32,9 @@ import kotlin.test.assertTrue
 
 class ToolWindowActionsTest : BasePlatformTestCase() {
 
-    fun `test preview in app is bound to Enter`() {
-        assertEquals(listOf(Shortcut("ENTER")), shortcuts(DefaultKeymap, "TeaTimeTravel.PreviewSnapshot"))
-        assertEquals(listOf(Shortcut("ENTER")), shortcuts(MacKeymap, "TeaTimeTravel.PreviewSnapshot"))
+    fun `test preview in app is bound to Space`() {
+        assertEquals(listOf(Shortcut("SPACE")), shortcuts(DefaultKeymap, "TeaTimeTravel.PreviewSnapshot"))
+        assertEquals(listOf(Shortcut("SPACE")), shortcuts(MacKeymap, "TeaTimeTravel.PreviewSnapshot"))
     }
 
     fun `test preview in app asks the app to preview the focused snapshot`() {

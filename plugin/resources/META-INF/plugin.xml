@@ -51,7 +51,7 @@
                 class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.PreviewSnapshotAction"
                 text="Preview Snapshot in App"
                 description="Shows the selected snapshot in the app, app input is ignored until resumed">
-            <keyboard-shortcut keymap="$default" first-keystroke="ENTER"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="SPACE"/>
         </action>
 
         <action id="TeaTimeTravel.RestartFromSnapshot"
