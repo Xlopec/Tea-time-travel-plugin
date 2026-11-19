@@ -5,6 +5,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import com.intellij.openapi.util.SystemInfo
+import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
@@ -48,6 +52,7 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Rule
 import org.junit.Test
 
@@ -423,13 +428,37 @@ class SnapshotTreeTests {
         assertEquals(emptySet(), actionData.focusedSnapshots)
     }
 
+    @Test
+    fun `when a snapshot arrives while the tree shows its end then the tree follows it`() = rule {
+        val state = setComponent(ManySnapshots)
+        select(ManySnapshots.first().meta)
+        press(Key.MoveEnd)
+
+        state.value = state.value.withSnapshots(ManySnapshots.add(NewSnapshot))
+        awaitIdle()
+
+        onNodeWithTag(Tag(NewSnapshot.meta)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `when a snapshot arrives while the user looks at older ones then the tree stays`() = rule {
+        val state = setComponent(ManySnapshots)
+        select(ManySnapshots.first().meta)
+
+        state.value = state.value.withSnapshots(ManySnapshots.add(NewSnapshot))
+        awaitIdle()
+
+        onNodeWithTag(Tag(ManySnapshots.first().meta)).assertIsDisplayed()
+        onNodeWithTag(Tag(NewSnapshot.meta)).assertIsNotDisplayed()
+    }
+
     private inline fun ComposeContentTestRule.withKeyDown(
         key: Key,
         block: () -> Unit,
     ) {
-        onNodeWithTag(Tag(Meta1)).performKeyInput { keyDown(key) }
+        onNode(isFocused()).performKeyInput { keyDown(key) }
         block()
-        onNodeWithTag(Tag(Meta1)).performKeyInput { keyUp(key) }
+        onNode(isFocused()).performKeyInput { keyUp(key) }
     }
 
     private fun ComposeContentTestRule.select(
@@ -447,12 +476,15 @@ class SnapshotTreeTests {
     private suspend fun ComposeContentTestRule.press(
         key: Key,
     ) {
-        onNodeWithTag(Tag(Meta1)).performKeyInput { pressKey(key) }
+        onNode(isFocused()).performKeyInput { pressKey(key) }
         awaitIdle()
     }
 
-    private fun ComposeContentTestRule.setComponent(): MutableState<State> {
-        val state = mutableStateOf(State(TestDebugger(), StartedTestServerStub))
+    private fun ComposeContentTestRule.setComponent(
+        filteredSnapshots: PersistentList<FilteredSnapshot>? = null,
+    ): MutableState<State> {
+        val initial = State(TestDebugger(), StartedTestServerStub)
+        val state = mutableStateOf(filteredSnapshots?.let(initial::withSnapshots) ?: initial)
 
         setTestContent {
             CompositionLocalProvider(LocalPlatform provides platform, LocalToolWindowActionData provides actionData) {
@@ -467,6 +499,12 @@ class SnapshotTreeTests {
 private val PlatformModifier = if (SystemInfo.isMac) Key.MetaLeft else Key.CtrlLeft
 private val Meta1 = SnapshotMeta(TestSnapshotId1, TestTimestamp1)
 private val Meta2 = SnapshotMeta(TestSnapshotId2, TestTimestamp2)
+
+// more snapshots than the tree shows at once
+private val ManySnapshots = (1..100).map { index ->
+    FilteredSnapshot(SnapshotMeta(RandomSnapshotId(), TestTimestamp1), StringWrapper("message $index"))
+}.toPersistentList()
+private val NewSnapshot = FilteredSnapshot(SnapshotMeta(RandomSnapshotId(), TestTimestamp2), StringWrapper("new message"))
 private val MessageTag1 = Tag(StringWrapper("message 1"))
 
 private fun State.withFilteredSnapshots(
@@ -475,6 +513,20 @@ private fun State.withFilteredSnapshots(
     debugger = debugger.copy(
         components = debugger.components.mutate { components ->
             components[TestComponentId1] = components.getValue(TestComponentId1).copy(filteredSnapshots = snapshots)
+        },
+    ),
+)
+
+private fun State.withSnapshots(
+    snapshots: PersistentList<FilteredSnapshot>,
+) = copy(
+    debugger = debugger.copy(
+        components = debugger.components.mutate { components ->
+            components[TestComponentId1] = components.getValue(TestComponentId1).copy(
+                snapshots = snapshots.map { snapshot -> OriginalSnapshot(snapshot.meta, snapshot.message, StringWrapper("state"), CollectionWrapper()) }
+                    .toPersistentList(),
+                filteredSnapshots = snapshots,
+            )
         },
     ),
 )

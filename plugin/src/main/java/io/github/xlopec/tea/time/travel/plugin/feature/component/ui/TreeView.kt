@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -292,6 +293,16 @@ internal fun Tree(
             },
     ) {
         val state = rememberScrollState()
+
+        // like a log, the tree follows new snapshots while it shows its end
+        LaunchedEffect(state) {
+            var previousMaxValue = state.maxValue
+
+            snapshotFlow { state.maxValue }.collect { maxValue ->
+                if (maxValue > previousMaxValue && state.value >= previousMaxValue) state.scrollTo(maxValue)
+                previousMaxValue = maxValue
+            }
+        }
 
         Column(modifier = Modifier.fillMaxSize().verticalScroll(state)) {
             CompositionLocalProvider(LocalTreeFormatter provides formatter) {
