@@ -7,11 +7,16 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
@@ -45,7 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 
 @OptIn(ExperimentalTestApi::class)
-class SnapshotTreeKeyboardTests {
+class SnapshotTreeTests {
 
     @get:Rule
     val rule = createComposeRule()
@@ -55,7 +60,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Down on a collapsed snapshot then the next snapshot is selected`() = rule {
         setComponent()
-        collapse(Meta1)
+        select(Meta1)
 
         press(Key.DirectionDown)
 
@@ -67,7 +72,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Up then the previous snapshot is selected`() = rule {
         setComponent()
-        collapse(Meta2)
+        select(Meta2)
 
         press(Key.DirectionUp)
 
@@ -79,7 +84,7 @@ class SnapshotTreeKeyboardTests {
     fun `when user presses Down on an expanded snapshot then its first child is selected and actions keep acting on the snapshot`() =
         rule {
             setComponent()
-            onNodeWithTag(Tag(Meta1)).performClick()
+            expand(Meta1)
 
             press(Key.DirectionDown)
 
@@ -90,8 +95,8 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Up below an expanded snapshot then the last visible row of that snapshot is selected`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
-        collapse(Meta2)
+        expand(Meta1)
+        select(Meta2)
 
         press(Key.DirectionUp)
 
@@ -102,7 +107,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Enter on a snapshot then it collapses and expands`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
+        expand(Meta1)
 
         press(Key.Enter)
         onNodeWithTag(MessageTag1).assertDoesNotExist()
@@ -114,7 +119,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Left on an expanded snapshot then it collapses`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
+        expand(Meta1)
 
         press(Key.DirectionLeft)
 
@@ -125,7 +130,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Right on a collapsed snapshot then it expands and then its first child is selected`() = rule {
         setComponent()
-        collapse(Meta1)
+        select(Meta1)
 
         press(Key.DirectionRight)
         onNodeWithTag(MessageTag1).assertExists()
@@ -138,7 +143,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user presses Left on a child then its parent is selected`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
+        expand(Meta1)
         onNodeWithTag(MessageTag1).performClick()
 
         press(Key.DirectionLeft)
@@ -149,8 +154,8 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user clicks a child of a snapshot then actions act on that snapshot`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
-        collapse(Meta2)
+        expand(Meta1)
+        select(Meta2)
         onNodeWithTag(MessageTag1).performClick()
         awaitIdle()
 
@@ -160,7 +165,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user selects a value then Copy copies it`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
+        expand(Meta1)
         onNodeWithTag(MessageTag1).performClick()
         awaitIdle()
 
@@ -170,7 +175,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when user selects a snapshot then Copy has nothing to copy`() = rule {
         setComponent()
-        onNodeWithTag(Tag(Meta1)).performClick()
+        expand(Meta1)
         awaitIdle()
 
         assertNull(actionData.copyText)
@@ -179,7 +184,7 @@ class SnapshotTreeKeyboardTests {
     @Test
     fun `when the filter hides the selected snapshot then actions have no snapshot to act on`() = rule {
         val state = setComponent()
-        collapse(Meta2)
+        select(Meta2)
 
         state.value = state.value.withFilteredSnapshots(persistentListOf(FilteredSnapshot(Meta1, StringWrapper("message 1"))))
         awaitIdle()
@@ -187,12 +192,46 @@ class SnapshotTreeKeyboardTests {
         assertNull(actionData.focusedSnapshot)
     }
 
-    // a click selects the snapshot and toggles it, so the second one leaves it selected and collapsed
-    private fun ComposeContentTestRule.collapse(
+    @Test
+    fun `when user clicks a collapsed snapshot then it's selected and stays collapsed`() = rule {
+        setComponent()
+
+        select(Meta1)
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+        onNodeWithTag(MessageTag1).assertDoesNotExist()
+    }
+
+    @Test
+    fun `when user double clicks a snapshot then it expands and collapses`() = rule {
+        setComponent()
+
+        expand(Meta1)
+        onNodeWithTag(MessageTag1).assertExists()
+
+        onNodeWithTag(Tag(Meta1)).performMouseInput { doubleClick() }
+        onNodeWithTag(MessageTag1).assertDoesNotExist()
+    }
+
+    @Test
+    fun `when user clicks a snapshot's arrow then it expands`() = rule {
+        setComponent()
+
+        onNode(hasContentDescription("Expand") and hasAnyAncestor(hasTestTag(Tag(Meta1)))).performClick()
+
+        onNodeWithTag(MessageTag1).assertExists()
+    }
+
+    private fun ComposeContentTestRule.select(
         meta: SnapshotMeta,
     ) {
         onNodeWithTag(Tag(meta)).performClick()
-        onNodeWithTag(Tag(meta)).performClick()
+    }
+
+    private fun ComposeContentTestRule.expand(
+        meta: SnapshotMeta,
+    ) {
+        onNodeWithTag(Tag(meta)).performMouseInput { doubleClick() }
     }
 
     private suspend fun ComposeContentTestRule.press(

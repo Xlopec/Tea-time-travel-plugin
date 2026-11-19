@@ -72,7 +72,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +84,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.intellij.openapi.util.SystemInfo
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CharWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
@@ -505,11 +508,10 @@ private fun LeafNode(
         modifier = modifier
             .selected(state.selected == key, state.isFocused)
             .indentLevel(level)
-            // TODO: should handle both left and right clicks
-            .clickable { event ->
+            .clickable { down, event, _ ->
                 state.selected = key
 
-                if (isSecondaryPressed) {
+                if (down.isPopupTrigger) {
                     platform.showPopup(popupItems(), event)
                 }
             },
@@ -536,21 +538,28 @@ private fun ExpandableNode(
         modifier = modifier
             .selected(state.selected == key, state.isFocused)
             .indentLevel(level)
-            .clickable { event ->
+            // like the IDE's trees, a click selects, a double click or the arrow toggles
+            .clickable { down, event, isDoubleClick ->
                 state.selected = key
 
-                if (isPrimaryPressed) {
-                    state.setExpanded(key, !isExpanded)
-                } else if (isSecondaryPressed) {
+                if (down.isPopupTrigger) {
                     platform.showPopup(popupItems(), event)
+                } else if (isDoubleClick) {
+                    state.setExpanded(key, !isExpanded)
                 }
             },
         text = text,
         icon = icon,
         leadingIcon = {
             Icon(
+                modifier = Modifier.pointerInput(key, isExpanded) {
+                    awaitEachGesture {
+                        awaitFirstDown().consume()
+                        state.setExpanded(key, !isExpanded)
+                    }
+                },
                 key = if (isExpanded) AllIconsKeys.General.ChevronDown else AllIconsKeys.General.ChevronRight,
-                contentDescription = null,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
             )
         },
     )
@@ -602,6 +611,10 @@ private fun Modifier.selected(
             },
         )
 }
+
+// macOS opens context menus on a control click too
+private val PointerEvent.isPopupTrigger: Boolean
+    get() = buttons.isSecondaryPressed || (SystemInfo.isMac && buttons.isPrimaryPressed && keyboardModifiers.isCtrlPressed)
 
 private fun Modifier.indentLevel(
     level: Int,
