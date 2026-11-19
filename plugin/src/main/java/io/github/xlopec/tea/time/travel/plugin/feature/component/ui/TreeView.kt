@@ -83,6 +83,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.intellij.openapi.util.SystemInfo
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
@@ -586,7 +587,7 @@ private fun TreeRow(
 
         Row {
             leadingIcon?.invoke()
-            Text(text = text)
+            Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
