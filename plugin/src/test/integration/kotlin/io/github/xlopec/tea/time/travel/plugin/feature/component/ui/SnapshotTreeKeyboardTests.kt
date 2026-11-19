@@ -1,6 +1,8 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
@@ -35,6 +37,8 @@ import io.github.xlopec.tea.time.travel.plugin.util.invoke
 import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Rule
@@ -172,6 +176,17 @@ class SnapshotTreeKeyboardTests {
         assertNull(actionData.copyText)
     }
 
+    @Test
+    fun `when the filter hides the selected snapshot then actions have no snapshot to act on`() = rule {
+        val state = setComponent()
+        collapse(Meta2)
+
+        state.value = state.value.withFilteredSnapshots(persistentListOf(FilteredSnapshot(Meta1, StringWrapper("message 1"))))
+        awaitIdle()
+
+        assertNull(actionData.focusedSnapshot)
+    }
+
     // a click selects the snapshot and toggles it, so the second one leaves it selected and collapsed
     private fun ComposeContentTestRule.collapse(
         meta: SnapshotMeta,
@@ -187,20 +202,32 @@ class SnapshotTreeKeyboardTests {
         awaitIdle()
     }
 
-    private fun ComposeContentTestRule.setComponent() {
-        val state = State(TestDebugger(), StartedTestServerStub)
+    private fun ComposeContentTestRule.setComponent(): MutableState<State> {
+        val state = mutableStateOf(State(TestDebugger(), StartedTestServerStub))
 
         setTestContent {
             CompositionLocalProvider(LocalPlatform provides TestPlatform(), LocalToolWindowActionData provides actionData) {
-                Component(state, state.debugger.components.getValue(TestComponentId1)) {}
+                Component(state.value, state.value.debugger.components.getValue(TestComponentId1)) {}
             }
         }
+
+        return state
     }
 }
 
 private val Meta1 = SnapshotMeta(TestSnapshotId1, TestTimestamp1)
 private val Meta2 = SnapshotMeta(TestSnapshotId2, TestTimestamp2)
 private val MessageTag1 = Tag(StringWrapper("message 1"))
+
+private fun State.withFilteredSnapshots(
+    snapshots: PersistentList<FilteredSnapshot>,
+) = copy(
+    debugger = debugger.copy(
+        components = debugger.components.mutate { components ->
+            components[TestComponentId1] = components.getValue(TestComponentId1).copy(filteredSnapshots = snapshots)
+        },
+    ),
+)
 
 private fun TestDebugger() = Debugger(
     settings = ValidTestSettings,

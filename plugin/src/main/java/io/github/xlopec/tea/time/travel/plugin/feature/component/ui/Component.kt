@@ -70,7 +70,9 @@ internal fun Component(
         val clipboardManager = LocalClipboardManager.current
         val platform = LocalPlatform.current
         val treeState = rememberTreeState(component.id)
-        val selectedSnapshotId = treeState.selected?.root as? SnapshotId
+        // a snapshot the filter hides isn't selected, so nothing acts on it unseen
+        val selectedSnapshotId = (treeState.selected?.root as? SnapshotId)
+            ?.takeIf { id -> component.filteredSnapshots.any { snapshot -> snapshot.meta.id == id } }
         val focusedSnapshot = selectedSnapshotId.takeIf { treeState.isFocused }
         val copyText = treeState.selected?.takeIf { treeState.isFocused }?.let(component.filteredSnapshots::valueAt)?.copyText(formatter)
         val actionData = LocalToolWindowActionData.current
