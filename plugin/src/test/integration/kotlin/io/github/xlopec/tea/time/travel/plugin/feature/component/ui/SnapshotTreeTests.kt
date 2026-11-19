@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
+import com.intellij.openapi.util.SystemInfo
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
@@ -67,7 +68,7 @@ class SnapshotTreeTests {
 
         onNodeWithTag(Tag(Meta2)).assertIsSelected()
         onNodeWithTag(Tag(Meta1)).assertIsNotSelected()
-        assertEquals(TestSnapshotId2, actionData.focusedSnapshot)
+        assertEquals(setOf(TestSnapshotId2), actionData.focusedSnapshots)
     }
 
     @Test
@@ -78,7 +79,7 @@ class SnapshotTreeTests {
         press(Key.DirectionUp)
 
         onNodeWithTag(Tag(Meta1)).assertIsSelected()
-        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+        assertEquals(setOf(TestSnapshotId1), actionData.focusedSnapshots)
     }
 
     @Test
@@ -90,7 +91,7 @@ class SnapshotTreeTests {
             press(Key.DirectionDown)
 
             onNodeWithTag(MessageTag1).assertIsSelected()
-            assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+            assertEquals(setOf(TestSnapshotId1), actionData.focusedSnapshots)
         }
 
     @Test
@@ -102,7 +103,7 @@ class SnapshotTreeTests {
         press(Key.DirectionUp)
 
         onNodeWithTag(Tag(CollectionWrapper())).assertIsSelected()
-        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+        assertEquals(setOf(TestSnapshotId1), actionData.focusedSnapshots)
     }
 
     @Test
@@ -160,7 +161,7 @@ class SnapshotTreeTests {
         onNodeWithTag(MessageTag1).performClick()
         awaitIdle()
 
-        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+        assertEquals(setOf(TestSnapshotId1), actionData.focusedSnapshots)
     }
 
     @Test
@@ -211,7 +212,7 @@ class SnapshotTreeTests {
         state.value = state.value.withFilteredSnapshots(persistentListOf(FilteredSnapshot(Meta1, StringWrapper("message 1"))))
         awaitIdle()
 
-        assertNull(actionData.focusedSnapshot)
+        assertEquals(emptySet(), actionData.focusedSnapshots)
     }
 
     @Test
@@ -308,6 +309,72 @@ class SnapshotTreeTests {
         onNodeWithTag(Tag(Meta1)).assertIsSelected()
     }
 
+    @Test
+    fun `when user clicks snapshots with the platform modifier then each joins the selection`() = rule {
+        setComponent()
+        select(Meta1)
+
+        withKeyDown(PlatformModifier) { select(Meta2) }
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+        assertEquals(setOf(TestSnapshotId1, TestSnapshotId2), actionData.focusedSnapshots)
+    }
+
+    @Test
+    fun `when user clicks a selected snapshot with the platform modifier then it leaves the selection`() = rule {
+        setComponent()
+        select(Meta1)
+        withKeyDown(PlatformModifier) { select(Meta2) }
+
+        withKeyDown(PlatformModifier) { select(Meta1) }
+
+        onNodeWithTag(Tag(Meta1)).assertIsNotSelected()
+        assertEquals(setOf(TestSnapshotId2), actionData.focusedSnapshots)
+    }
+
+    @Test
+    fun `when user clicks with Shift then the rows from the previous click are selected`() = rule {
+        setComponent()
+        select(Meta1)
+
+        withKeyDown(Key.ShiftLeft) { select(Meta2) }
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+    }
+
+    @Test
+    fun `when user presses Shift Down then the selection extends to the next row`() = rule {
+        setComponent()
+        select(Meta1)
+
+        withKeyDown(Key.ShiftLeft) { press(Key.DirectionDown) }
+
+        assertEquals(setOf(TestSnapshotId1, TestSnapshotId2), actionData.focusedSnapshots)
+    }
+
+    @Test
+    fun `when user opens the context menu of several snapshots then it offers deleting them only`() = rule {
+        setComponent()
+        select(Meta1)
+        withKeyDown(PlatformModifier) { select(Meta2) }
+        awaitIdle()
+
+        actionData.showPopup!!()
+
+        assertEquals(listOf("Delete all", "Delete"), platform.popups.last().map(PopupItem::text))
+    }
+
+    private inline fun ComposeContentTestRule.withKeyDown(
+        key: Key,
+        block: () -> Unit,
+    ) {
+        onNodeWithTag(Tag(Meta1)).performKeyInput { keyDown(key) }
+        block()
+        onNodeWithTag(Tag(Meta1)).performKeyInput { keyUp(key) }
+    }
+
     private fun ComposeContentTestRule.select(
         meta: SnapshotMeta,
     ) {
@@ -340,6 +407,7 @@ class SnapshotTreeTests {
     }
 }
 
+private val PlatformModifier = if (SystemInfo.isMac) Key.MetaLeft else Key.CtrlLeft
 private val Meta1 = SnapshotMeta(TestSnapshotId1, TestTimestamp1)
 private val Meta2 = SnapshotMeta(TestSnapshotId2, TestTimestamp2)
 private val MessageTag1 = Tag(StringWrapper("message 1"))

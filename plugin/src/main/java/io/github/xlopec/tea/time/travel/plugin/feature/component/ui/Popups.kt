@@ -59,16 +59,19 @@ internal fun Value.copyText(
     is StringWrapper -> value
 }
 
+// time travel goes to one snapshot, so it's offered for a single one
 internal fun snapshotActionItems(
     componentId: ComponentId,
-    snapshotId: SnapshotId,
+    snapshotIds: Set<SnapshotId>,
     serverStarted: Boolean,
     handler: MessageHandler,
 ): List<PopupItem> = buildList {
     add(PopupItem("Delete all", AllIcons.General.Remove, "TeaTimeTravel.RemoveAllSnapshots") { handler(RemoveAllSnapshots(componentId)) })
-    add(PopupItem("Delete", AllIcons.General.Remove, "TeaTimeTravel.RemoveSnapshot") { handler(RemoveSnapshots(componentId, snapshotId)) })
+    add(PopupItem("Delete", AllIcons.General.Remove, "TeaTimeTravel.RemoveSnapshot") { handler(RemoveSnapshots(componentId, snapshotIds)) })
 
-    if (serverStarted) {
+    val snapshotId = snapshotIds.singleOrNull()
+
+    if (serverStarted && snapshotId != null) {
         add(
             PopupItem("Preview in app", shortcutActionId = "TeaTimeTravel.PreviewSnapshot") {
                 handler(PreviewSnapshot(componentId, snapshotId))

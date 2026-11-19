@@ -74,7 +74,7 @@ internal fun Component(
         // a snapshot the filter hides isn't selected, so nothing acts on it unseen
         val selectedSnapshotId = (treeState.selected?.root as? SnapshotId)
             ?.takeIf { id -> component.filteredSnapshots.any { snapshot -> snapshot.meta.id == id } }
-        val focusedSnapshot = selectedSnapshotId.takeIf { treeState.isFocused }
+        val focusedSnapshots = component.visibleSnapshotIds(treeState.selection).takeIf { treeState.isFocused }.orEmpty()
         val focusedKey = treeState.selected?.takeIf { treeState.isFocused }
         val focusedValue = focusedKey?.let(component.filteredSnapshots::valueAt)
         val copyText = if (focusedKey?.path?.isEmpty() == true) {
@@ -93,17 +93,18 @@ internal fun Component(
         }
         val popupItems: (() -> List<PopupItem>)? = when {
             focusedKey == null -> null
-            focusedKey.path.isEmpty() -> focusedSnapshot?.let { id -> { snapshotActionItems(component.id, id, state.isStarted, handler) } }
+            focusedKey.path.isEmpty() -> focusedSnapshots.takeIf { ids -> ids.isNotEmpty() }
+                ?.let { ids -> { snapshotActionItems(component.id, ids, state.isStarted, handler) } }
             else -> focusedValue?.let { value -> { valuePopup(value, dependencies) } }
         }
 
-        DisposableEffect(actionData, focusedSnapshot, copyText, sourceType, popupItems) {
-            actionData?.focusedSnapshot = focusedSnapshot
+        DisposableEffect(actionData, focusedSnapshots, copyText, sourceType, popupItems) {
+            actionData?.focusedSnapshots = focusedSnapshots
             actionData?.copyText = copyText
             actionData?.sourceType = sourceType
             actionData?.showPopup = popupItems?.let { items -> { platform.showPopup(items(), null) } }
             onDispose {
-                actionData?.focusedSnapshot = null
+                actionData?.focusedSnapshots = emptySet()
                 actionData?.copyText = null
                 actionData?.sourceType = null
                 actionData?.showPopup = null
@@ -122,7 +123,10 @@ internal fun Component(
                     roots = component.filteredSnapshots,
                     formatter = formatter,
                     valuePopupItems = { valuePopup(it, dependencies) },
-                    snapshotPopupItems = { snapshotActionItems(component.id, it.meta.id, state.isStarted, handler) },
+                    // a press selects the row first, unless it opens the popup of the rows already selected
+                    snapshotPopupItems = {
+                        snapshotActionItems(component.id, component.visibleSnapshotIds(treeState.selection), state.isStarted, handler)
+                    },
                     treeState = treeState,
                     previewing = component.previewing,
                 )
@@ -156,6 +160,13 @@ internal fun Component(
             secondPaneMinWidth = SplitPaneMinContentHeight,
         )
     }
+}
+
+// the snapshots of the rows, a row inside a snapshot stands for it, a snapshot the filter hides is left out
+private fun DebuggableComponent.visibleSnapshotIds(
+    keys: Set<NodeKey>,
+): Set<SnapshotId> = keys.mapNotNullTo(LinkedHashSet()) { key ->
+    (key.root as? SnapshotId)?.takeIf { id -> filteredSnapshots.any { snapshot -> snapshot.meta.id == id } }
 }
 
 private val OriginalSnapshot.roots

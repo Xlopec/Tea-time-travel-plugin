@@ -49,7 +49,7 @@ private val ToolWindowActionIds = listOf(
 internal class ToolWindowActionData {
     var state: State? = null
     var handler: MessageHandler = {}
-    var focusedSnapshot: SnapshotId? = null
+    var focusedSnapshots: Set<SnapshotId> = emptySet()
     var copyText: String? = null
     var sourceType: Type? = null
     var showPopup: (() -> Unit)? = null

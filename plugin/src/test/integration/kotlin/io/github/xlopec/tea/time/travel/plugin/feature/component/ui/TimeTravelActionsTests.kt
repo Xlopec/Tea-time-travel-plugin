@@ -39,7 +39,6 @@ import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
 import io.github.xlopec.tea.time.travel.plugin.util.invoke
 import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Rule
@@ -151,7 +150,7 @@ class TimeTravelActionsTests {
         onNodeWithTag(Tag(TestMeta)).performClick()
         awaitIdle()
 
-        assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+        assertEquals(setOf(TestSnapshotId1), actionData.focusedSnapshots)
     }
 
     @Test
@@ -163,7 +162,7 @@ class TimeTravelActionsTests {
         onNode(hasSetTextAction()).performClick()
         awaitIdle()
 
-        assertNull(actionData.focusedSnapshot)
+        assertEquals(emptySet(), actionData.focusedSnapshots)
     }
 
     private suspend fun ComposeContentTestRule.pick(

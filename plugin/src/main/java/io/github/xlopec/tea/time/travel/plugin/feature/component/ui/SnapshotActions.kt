@@ -16,19 +16,19 @@ import io.github.xlopec.tea.time.travel.plugin.ui.MessageAction
 import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 
-internal class PreviewSnapshotAction : SnapshotAction(requiresServer = true, ::PreviewSnapshot)
+internal class PreviewSnapshotAction : SnapshotAction(requiresServer = true, single(::PreviewSnapshot))
 
 internal class RestartFromSnapshotAction : SnapshotAction(
     requiresServer = true,
-    { componentId, snapshotId -> RestartFromSnapshot(componentId, snapshotId, rerunCommands = false) },
+    single { componentId, snapshotId -> RestartFromSnapshot(componentId, snapshotId, rerunCommands = false) },
 )
 
 internal class RestartFromSnapshotRerunningCommandsAction : SnapshotAction(
     requiresServer = true,
-    { componentId, snapshotId -> RestartFromSnapshot(componentId, snapshotId, rerunCommands = true) },
+    single { componentId, snapshotId -> RestartFromSnapshot(componentId, snapshotId, rerunCommands = true) },
 )
 
-internal class ReplaySnapshotMessageAction : SnapshotAction(requiresServer = true, ::ReplaySnapshotMessage)
+internal class ReplaySnapshotMessageAction : SnapshotAction(requiresServer = true, single(::ReplaySnapshotMessage))
 
 internal class RemoveSnapshotAction : SnapshotAction(requiresServer = false, ::RemoveSnapshots)
 
@@ -46,10 +46,10 @@ internal class ResumeLiveAction : MessageAction() {
     }
 }
 
-// acts on the snapshot selected in the focused snapshot tree of the selected component
+// acts on the snapshots selected in the focused snapshot tree of the selected component
 internal abstract class SnapshotAction(
     private val requiresServer: Boolean,
-    private val message: (ComponentId, SnapshotId) -> Message,
+    private val message: (ComponentId, Set<SnapshotId>) -> Message?,
 ) : MessageAction() {
 
     override fun message(
@@ -60,9 +60,18 @@ internal abstract class SnapshotAction(
         // keys pressed in the state tree belong to it, even though the snapshot tree keeps its focus state
         if (XDebuggerTree.getTree(e) != null || (requiresServer && !state.isStarted)) return null
 
-        val snapshotId = data.focusedSnapshot ?: return null
         val component = state.debugger.selectedComponent?.let(state.debugger.components::get) ?: return null
+        val snapshotIds = data.focusedSnapshots.filterTo(LinkedHashSet()) { id ->
+            component.snapshots.any { snapshot -> snapshot.meta.id == id }
+        }
 
-        return message(component.id, snapshotId).takeIf { component.snapshots.any { snapshot -> snapshot.meta.id == snapshotId } }
+        return snapshotIds.takeIf { ids -> ids.isNotEmpty() }?.let { ids -> message(component.id, ids) }
     }
+}
+
+// time travel goes to one snapshot
+private fun single(
+    message: (ComponentId, SnapshotId) -> Message,
+): (ComponentId, Set<SnapshotId>) -> Message? = { componentId, snapshotIds ->
+    snapshotIds.singleOrNull()?.let { id -> message(componentId, id) }
 }

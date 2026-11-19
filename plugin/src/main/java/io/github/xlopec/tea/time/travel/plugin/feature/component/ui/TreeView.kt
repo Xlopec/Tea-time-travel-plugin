@@ -57,6 +57,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -72,6 +73,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -79,6 +81,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -142,8 +146,16 @@ internal data class NodeKey(
 internal class TreeState(
     private val initiallyExpanded: Boolean,
 ) {
+    // the row selected last, keys move from it
     var selected by mutableStateOf<NodeKey?>(null)
+        private set
+    var selection by mutableStateOf(emptySet<NodeKey>())
+        private set
     var isFocused by mutableStateOf(false)
+
+    // the rows the tree shows, Shift selects the ones between the anchor and the row
+    var roots: List<FilteredSnapshot> = emptyList()
+    private var anchor: NodeKey? = null
 
     // Page Up and Page Down move by the rows that fit into the tree
     var viewportHeight = 0
@@ -159,6 +171,33 @@ internal class TreeState(
         isExpanded: Boolean,
     ) {
         expanded[key] = isExpanded
+    }
+
+    fun select(
+        key: NodeKey,
+    ) {
+        selection = setOf(key)
+        selected = key
+        anchor = key
+    }
+
+    fun toggleSelection(
+        key: NodeKey,
+    ) {
+        selection = if (key in selection) selection - key else selection + key
+        selected = key
+        anchor = key
+    }
+
+    fun selectRange(
+        key: NodeKey,
+    ) {
+        val keys = visibleRows().map { row -> row.key }
+        val to = keys.indexOf(key)
+        val from = keys.indexOf(anchor).takeIf { index -> index >= 0 } ?: to
+
+        selection = keys.subList(minOf(from, to), maxOf(from, to) + 1).toSet()
+        selected = key
     }
 }
 
@@ -215,10 +254,12 @@ internal fun Tree(
 ) {
     val focusRequester = remember { FocusRequester() }
 
+    SideEffect { treeState.roots = roots }
+
     // the tool window's snapshot actions need the tree focused, so pressing anywhere in it takes the focus
     Box(
         modifier = modifier
-            .onKeyEvent { event -> event.type == KeyEventType.KeyDown && treeState.navigate(event.key, treeState.visibleRows(roots)) }
+            .onKeyEvent { event -> event.type == KeyEventType.KeyDown && treeState.navigate(event.key, event.isShiftPressed) }
             .onFocusChanged { focus -> treeState.isFocused = focus.hasFocus }
             .onSizeChanged { size -> treeState.viewportHeight = size.height }
             .focusRequester(focusRequester)
@@ -266,9 +307,7 @@ private class VisibleRow(
     val isExpandable: Boolean,
 )
 
-private fun TreeState.visibleRows(
-    roots: List<FilteredSnapshot>,
-): List<VisibleRow> = buildList {
+private fun TreeState.visibleRows(): List<VisibleRow> = buildList {
     fun addRows(
         key: NodeKey,
         children: List<Value>,
@@ -284,15 +323,17 @@ private fun TreeState.visibleRows(
 }
 
 // the IDE's tree keys: arrows move, Right and Left also expand and collapse, Enter toggles
+// Shift extends the selection while moving
 private fun TreeState.navigate(
     key: Key,
-    rows: List<VisibleRow>,
+    isShiftPressed: Boolean,
 ): Boolean {
+    val rows = visibleRows()
     val index = rows.indexOfFirst { row -> row.key == selected }
     val row = rows.getOrNull(index)
 
     return when (key) {
-        in MoveKeys -> select(rows.getOrNull(moveTarget(key, index, rows.lastIndex)))
+        in MoveKeys -> select(rows.getOrNull(moveTarget(key, index, rows.lastIndex)), isShiftPressed)
         Key.DirectionRight -> row != null && expandOrSelectChild(row, rows.getOrNull(index + 1))
         Key.DirectionLeft -> row != null && collapseOrSelectParent(row, rows)
         Key.Enter -> row != null && row.isExpandable && true.also { setExpanded(row.key, !isExpanded(row.key)) }
@@ -339,9 +380,22 @@ private fun TreeState.collapseOrSelectParent(
 
 private fun TreeState.select(
     row: VisibleRow?,
+    isExtending: Boolean = false,
 ): Boolean {
-    selected = row?.key ?: return false
+    val key = row?.key ?: return false
+    if (isExtending) selectRange(key) else select(key)
     return true
+}
+
+// like the IDE's trees: Shift selects a range, the platform modifier adds or removes a row
+private fun TreeState.click(
+    key: NodeKey,
+    down: PointerEvent,
+) = when {
+    down.isPopupTrigger -> if (key !in selection) select(key) else Unit
+    down.keyboardModifiers.isShiftPressed -> selectRange(key)
+    if (SystemInfo.isMac) down.keyboardModifiers.isMetaPressed else down.keyboardModifiers.isCtrlPressed -> toggleSelection(key)
+    else -> select(key)
 }
 
 internal fun List<FilteredSnapshot>.valueAt(
@@ -537,10 +591,10 @@ private fun LeafNode(
     TreeRow(
         modifier = modifier
             .onSizeChanged { size -> state.rowHeight = size.height }
-            .selected(state.selected == key, state.isFocused)
+            .selected(key in state.selection, state.isFocused)
             .indentLevel(level)
             .clickable { down, event, _ ->
-                state.selected = key
+                state.click(key, down)
 
                 if (down.isPopupTrigger) {
                     platform.showPopup(popupItems(), event)
@@ -568,11 +622,11 @@ private fun ExpandableNode(
     TreeRow(
         modifier = modifier
             .onSizeChanged { size -> state.rowHeight = size.height }
-            .selected(state.selected == key, state.isFocused)
+            .selected(key in state.selection, state.isFocused)
             .indentLevel(level)
             // like the IDE's trees, a click selects, a double click or the arrow toggles
             .clickable { down, event, isDoubleClick ->
-                state.selected = key
+                state.click(key, down)
 
                 if (down.isPopupTrigger) {
                     platform.showPopup(popupItems(), event)

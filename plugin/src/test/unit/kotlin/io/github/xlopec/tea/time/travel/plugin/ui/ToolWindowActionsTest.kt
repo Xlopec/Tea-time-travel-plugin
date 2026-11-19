@@ -17,7 +17,9 @@ import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId2
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotMeta1
+import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp2
 import io.github.xlopec.tea.time.travel.plugin.data.TestUserValue
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
@@ -31,6 +33,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import java.awt.datatransfer.DataFlavor
 import javax.swing.JPanel
@@ -129,6 +132,21 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         perform("TeaTimeTravel.RemoveSnapshot", ActionData(State(StartedState.debugger), messages, TestSnapshotId1))
 
         assertEquals(listOf<Message>(RemoveSnapshots(TestComponentId1, TestSnapshotId1)), messages)
+    }
+
+    fun `test delete removes all the focused snapshots`() {
+        val messages = mutableListOf<Message>()
+        val data = ActionData(TwoSnapshotsState, messages, focusedSnapshot = null).apply { focusedSnapshots = setOf(TestSnapshotId1, TestSnapshotId2) }
+
+        perform("TeaTimeTravel.RemoveSnapshot", data)
+
+        assertEquals(listOf<Message>(RemoveSnapshots(TestComponentId1, setOf(TestSnapshotId1, TestSnapshotId2))), messages)
+    }
+
+    fun `test time travel actions are disabled for several focused snapshots`() {
+        val data = ActionData(TwoSnapshotsState, focusedSnapshot = null).apply { focusedSnapshots = setOf(TestSnapshotId1, TestSnapshotId2) }
+
+        TimeTravelActionIds.filter { id -> id != "TeaTimeTravel.ResumeLive" }.forEach { id -> assertFalse(id, isEnabled(id, data)) }
     }
 
     fun `test delete all is bound to Delete with the platform modifier`() {
@@ -301,6 +319,12 @@ private val TimeTravelActionIds = listOf(
 
 private val TestComponent = NonEmptyComponentDebugState(TestComponentId1, TestSnapshotMeta1).second
 private val StartedState = StartedFromPairs(ValidTestSettings, TestComponentId1 to TestComponent)
+private val TwoSnapshotsState = StartedFromPairs(
+    ValidTestSettings,
+    TestComponentId1 to TestComponent.copy(
+        snapshots = TestComponent.snapshots.add(TestComponent.snapshots.first().copy(meta = SnapshotMeta(TestSnapshotId2, TestTimestamp2))),
+    ),
+)
 private val PreviewingState = StartedFromPairs(ValidTestSettings, TestComponentId1 to TestComponent.copy(previewing = TestSnapshotId1))
 
 @Suppress("TestFunctionName")
@@ -311,7 +335,7 @@ private fun ActionData(
 ) = ToolWindowActionData().apply {
     this.state = state
     this.handler = { message -> messages += message }
-    this.focusedSnapshot = focusedSnapshot
+    this.focusedSnapshots = setOfNotNull(focusedSnapshot)
 }
 
 @Suppress("TestFunctionName")
