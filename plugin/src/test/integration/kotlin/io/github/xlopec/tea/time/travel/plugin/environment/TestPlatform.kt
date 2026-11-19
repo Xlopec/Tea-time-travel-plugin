@@ -15,6 +15,8 @@ internal class TestPlatform : Platform {
     // every popup shown, newest last
     val popups = mutableListOf<List<PopupItem>>()
     var settingsOpened = 0
+    var confirmsRemoval = true
+    val removalConfirmations = mutableListOf<ComponentId>()
 
     override suspend fun chooseSessionFile(): File {
         TODO("Not yet implemented")
@@ -42,4 +44,11 @@ internal class TestPlatform : Platform {
     override fun actionTooltip(
         actionId: String,
     ) = ActionTooltip("$actionId text", "$actionId shortcut")
+
+    override suspend fun confirmRemoval(
+        id: ComponentId,
+    ): Boolean {
+        removalConfirmations += id
+        return confirmsRemoval
+    }
 }

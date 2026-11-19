@@ -110,6 +110,18 @@
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="shift F10"/>
         </action>
 
+        <action id="TeaTimeTravel.SelectNextComponent"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.SelectNextComponentAction"
+                text="Select Next Component"
+                description="Selects the next component tab of the time travel tool window"
+                use-shortcut-of="NextTab"/>
+
+        <action id="TeaTimeTravel.SelectPreviousComponent"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.SelectPreviousComponentAction"
+                text="Select Previous Component"
+                description="Selects the previous component tab of the time travel tool window"
+                use-shortcut-of="PreviousTab"/>
+
         <action id="TeaTimeTravel.StartServer"
                 class="io.github.xlopec.tea.time.travel.plugin.ui.StartServerAction"
                 text="Start Time Travel Server"

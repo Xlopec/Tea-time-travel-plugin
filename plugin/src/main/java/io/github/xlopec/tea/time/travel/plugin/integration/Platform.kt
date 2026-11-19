@@ -57,6 +57,11 @@ internal interface Platform {
 
     fun navigateToSettings()
 
+    // closing a component drops its snapshots
+    suspend fun confirmRemoval(
+        id: ComponentId,
+    ): Boolean
+
     // read when shown, so it follows keymap changes
     fun actionTooltip(
         actionId: String,
@@ -133,6 +138,19 @@ private class PlatformImpl(
 
     override fun navigateToSettings() = ApplicationManager.getApplication().invokeLater {
         ShowSettingsUtil.getInstance().showSettingsDialog(project, PluginSettings::class.java)
+    }
+
+    override suspend fun confirmRemoval(
+        id: ComponentId,
+    ): Boolean = withContext(Dispatchers.EDT) {
+        Messages.showOkCancelDialog(
+            project,
+            "Closing ${id.value} deletes its snapshots.",
+            "Close Component",
+            "Close",
+            Messages.getCancelButton(),
+            Messages.getQuestionIcon(),
+        ) == Messages.OK
     }
 
     override fun actionTooltip(

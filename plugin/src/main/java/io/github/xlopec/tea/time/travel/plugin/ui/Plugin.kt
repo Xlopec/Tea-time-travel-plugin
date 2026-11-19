@@ -33,6 +33,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -212,6 +213,9 @@ private fun ComponentsView(
     handler: MessageHandler,
 ) {
     val debugger = state.debugger
+    val currentDebugger by rememberUpdatedState(debugger)
+    val platform = LocalPlatform.current
+    val scope = rememberCoroutineScope()
 
     require(debugger.components.isNotEmpty())
     requireNotNull(debugger.selectedComponent)
@@ -227,7 +231,14 @@ private fun ComponentsView(
                             state = tabState,
                         )
                     },
-                    onClose = { handler(RemoveComponent(id)) },
+                    // closing drops the snapshots, so it asks first unless there are none
+                    onClose = {
+                        if (currentDebugger.components[id]?.snapshots.isNullOrEmpty()) {
+                            handler(RemoveComponent(id))
+                        } else {
+                            scope.launch { if (platform.confirmRemoval(id)) handler(RemoveComponent(id)) }
+                        }
+                    },
                     onClick = { handler(SelectComponent(id)) },
                 )
             }

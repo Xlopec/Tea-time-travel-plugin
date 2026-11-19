@@ -16,6 +16,7 @@ import io.github.xlopec.tea.time.travel.plugin.data.InvalidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId2
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId2
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotMeta1
@@ -28,6 +29,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.Rem
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ReplaySnapshotMessage
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RestartFromSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.ResumeLive
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.SelectComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.StateTree
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
@@ -35,6 +37,7 @@ import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.awt.datatransfer.DataFlavor
 import javax.swing.JPanel
 import javax.swing.KeyStroke
@@ -292,6 +295,34 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         assertFalse(isEnabled("TeaTimeTravel.ShowTreePopup", data, stateTree))
     }
 
+    fun `test next and previous component are bound to the IDE's next and previous tab keys`() {
+        assertEquals(shortcuts(DefaultKeymap, "NextTab"), shortcuts(DefaultKeymap, "TeaTimeTravel.SelectNextComponent"))
+        assertEquals(shortcuts(MacKeymap, "PreviousTab"), shortcuts(MacKeymap, "TeaTimeTravel.SelectPreviousComponent"))
+    }
+
+    fun `test next component selects the following component and wraps around`() {
+        val messages = mutableListOf<Message>()
+        val state = TwoComponentsState
+
+        perform("TeaTimeTravel.SelectNextComponent", ActionData(state, messages, focusedSnapshot = null))
+        perform("TeaTimeTravel.SelectNextComponent", ActionData(state.selecting(TestComponentId2), messages, focusedSnapshot = null))
+
+        assertEquals(listOf<Message>(SelectComponent(TestComponentId2), SelectComponent(TestComponentId1)), messages)
+    }
+
+    fun `test previous component selects the preceding component and wraps around`() {
+        val messages = mutableListOf<Message>()
+
+        perform("TeaTimeTravel.SelectPreviousComponent", ActionData(TwoComponentsState, messages, focusedSnapshot = null))
+
+        assertEquals(listOf<Message>(SelectComponent(TestComponentId2)), messages)
+    }
+
+    fun `test next and previous component are disabled with a single component`() {
+        assertFalse(isEnabled("TeaTimeTravel.SelectNextComponent", ActionData(StartedState, focusedSnapshot = null)))
+        assertFalse(isEnabled("TeaTimeTravel.SelectPreviousComponent", ActionData(StartedState, focusedSnapshot = null)))
+    }
+
     fun `test deleting is disabled without a focused snapshot`() {
         listOf("TeaTimeTravel.RemoveSnapshot", "TeaTimeTravel.RemoveAllSnapshots").forEach { id ->
             assertFalse(id, isEnabled(id, ActionData(StartedState, focusedSnapshot = null)))
@@ -325,6 +356,16 @@ private val TwoSnapshotsState = StartedFromPairs(
         snapshots = TestComponent.snapshots.add(TestComponent.snapshots.first().copy(meta = SnapshotMeta(TestSnapshotId2, TestTimestamp2))),
     ),
 )
+private val TwoComponentsState = StartedFromPairs(
+    ValidTestSettings,
+    TestComponentId1 to TestComponent,
+    TestComponentId2 to TestComponent.copy(id = TestComponentId2),
+)
+
+private fun State.selecting(
+    id: ComponentId,
+) = copy(debugger = debugger.copy(selectedComponent = id))
+
 private val PreviewingState = StartedFromPairs(ValidTestSettings, TestComponentId1 to TestComponent.copy(previewing = TestSnapshotId1))
 
 @Suppress("TestFunctionName")

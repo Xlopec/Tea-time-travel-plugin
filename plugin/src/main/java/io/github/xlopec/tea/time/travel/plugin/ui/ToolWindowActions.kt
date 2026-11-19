@@ -14,6 +14,7 @@ import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.xdebugger.impl.ui.tree.XDebuggerTree
+import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.SelectComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.MessageHandler
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
@@ -43,6 +44,8 @@ private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.OpenSettings",
     "TeaTimeTravel.JumpToStateTypeSource",
     "TeaTimeTravel.ShowTreePopup",
+    "TeaTimeTravel.SelectNextComponent",
+    "TeaTimeTravel.SelectPreviousComponent",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here
@@ -138,6 +141,27 @@ internal class ShowTreePopupAction : ToolWindowAction() {
         data: ToolWindowActionData,
         state: State,
     ): (() -> Unit)? = data.showPopup.takeIf { XDebuggerTree.getTree(e) == null }
+}
+
+internal class SelectNextComponentAction : SelectAdjacentComponentAction(step = 1)
+
+internal class SelectPreviousComponentAction : SelectAdjacentComponentAction(step = -1)
+
+// goes round the component tabs
+internal abstract class SelectAdjacentComponentAction(
+    private val step: Int,
+) : MessageAction() {
+
+    override fun message(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): Message? {
+        val ids = state.debugger.components.keys.toList()
+        val index = ids.indexOf(state.debugger.selectedComponent)
+
+        return if (ids.size < 2 || index < 0) null else SelectComponent(ids[(index + step).mod(ids.size)])
+    }
 }
 
 internal class StartServerAction : MessageAction() {
