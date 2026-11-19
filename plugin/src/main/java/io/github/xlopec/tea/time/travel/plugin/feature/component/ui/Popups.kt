@@ -38,14 +38,23 @@ internal data class PopupItem(
 internal fun valuePopup(
     value: Value,
     dependencies: PopupDependencies,
-): List<PopupItem> = when (value) {
-    is CollectionWrapper -> listOf(copyItem(dependencies.formatter(value), dependencies))
-    is Ref -> listOf(
-        copyItem(value.type.name, dependencies),
-        PopupItem("Jump to sources", AllIcons.Nodes.Class) { dependencies.platform.navigateToSources(value.type) },
-    )
-    Null, is BooleanWrapper, is CharWrapper, is NumberWrapper, is StringWrapper ->
-        listOfNotNull(value.clipboardValue?.let { clipboard -> copyItem(clipboard, dependencies) })
+): List<PopupItem> = listOfNotNull(
+    copyItem(value.copyText(dependencies.formatter), dependencies),
+    (value as? Ref)?.let { ref ->
+        PopupItem("Jump to sources", AllIcons.Nodes.Class) { dependencies.platform.navigateToSources(ref.type) }
+    },
+)
+
+internal fun Value.copyText(
+    formatter: TreeFormatter,
+): String = when (this) {
+    is BooleanWrapper -> value.toString()
+    is CharWrapper -> value.toString()
+    is CollectionWrapper -> formatter(this)
+    Null -> null.toString()
+    is NumberWrapper -> value.toString()
+    is Ref -> type.name
+    is StringWrapper -> value
 }
 
 internal fun snapshotActionItems(
@@ -85,14 +94,3 @@ private fun copyItem(
     clipboard: String,
     dependencies: PopupDependencies,
 ) = PopupItem("Copy value", AllIcons.Actions.Copy) { dependencies.clipboardManager.setText(AnnotatedString(clipboard)) }
-
-private val Value.clipboardValue: String?
-    get() = when (this) {
-        is BooleanWrapper -> value.toString()
-        is CharWrapper -> value.toString()
-        is CollectionWrapper -> null
-        Null -> null.toString()
-        is NumberWrapper -> value.toString()
-        is Ref -> type.name
-        is StringWrapper -> value
-    }

@@ -1,8 +1,12 @@
 package io.github.xlopec.tea.time.travel.plugin.ui
 
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.CustomizedDataContext
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.KeyboardShortcut
+import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.keymap.KeymapManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.TestActionEvent
@@ -27,6 +31,8 @@ import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import java.awt.datatransfer.DataFlavor
+import javax.swing.JPanel
 import javax.swing.KeyStroke
 import kotlin.test.assertTrue
 
@@ -207,6 +213,30 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         assertEquals(1, opened)
     }
 
+    fun `test copy copies the value selected in the focused snapshot tree`() {
+        val panel = ToolWindowPanel(JPanel(), ToolWindowActionData().apply { copyText = "value" }, testRootDisposable)
+        val context = context(panel)
+
+        PlatformDataKeys.COPY_PROVIDER.getData(context)!!.performCopy(context)
+
+        assertEquals("value", CopyPasteManager.getInstance().getContents<String>(DataFlavor.stringFlavor))
+    }
+
+    fun `test copy leaves the state tree to its own copy action`() {
+        val panel = ToolWindowPanel(JPanel(), ToolWindowActionData().apply { copyText = "value" }, testRootDisposable)
+        val provider = PlatformDataKeys.COPY_PROVIDER.getData(context(panel))!!
+        val stateTree = StateTree(project)
+        Disposer.register(testRootDisposable, stateTree)
+
+        assertFalse(provider.isCopyEnabled(SimpleDataContext.builder().add(XDebuggerTree.XDEBUGGER_TREE_KEY, stateTree).build()))
+    }
+
+    fun `test copy is unavailable without a selected value`() {
+        val panel = ToolWindowPanel(JPanel(), ToolWindowActionData(), testRootDisposable)
+
+        assertNull(PlatformDataKeys.COPY_PROVIDER.getData(context(panel)))
+    }
+
     fun `test deleting is disabled without a focused snapshot`() {
         listOf("TeaTimeTravel.RemoveSnapshot", "TeaTimeTravel.RemoveAllSnapshots").forEach { id ->
             assertFalse(id, isEnabled(id, ActionData(StartedState, focusedSnapshot = null)))
@@ -256,6 +286,10 @@ private fun shortcuts(
     keymap: String,
     actionId: String,
 ) = KeymapManager.getInstance().getKeymap(keymap)!!.getShortcuts(actionId).toList()
+
+private fun context(
+    panel: ToolWindowPanel,
+) = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink -> panel.uiDataSnapshot(sink) }
 
 private fun event(
     actionId: String,

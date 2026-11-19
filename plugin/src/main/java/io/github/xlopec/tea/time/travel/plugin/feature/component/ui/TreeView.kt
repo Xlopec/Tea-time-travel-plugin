@@ -311,6 +311,15 @@ private fun TreeState.select(
     return true
 }
 
+internal fun List<FilteredSnapshot>.valueAt(
+    key: NodeKey,
+): Value? {
+    val snapshot = firstOrNull { snapshot -> snapshot.meta.id == key.root } ?: return null
+    val section = key.path.firstOrNull()?.let(snapshot.sections::getOrNull) ?: return null
+
+    return key.path.drop(1).fold<Int, Value?>(section.second) { value, index -> value?.children?.getOrNull(index) }
+}
+
 private val FilteredSnapshot.sections: List<Pair<String, Value>>
     get() = if (message == null && state == null) {
         emptyList()

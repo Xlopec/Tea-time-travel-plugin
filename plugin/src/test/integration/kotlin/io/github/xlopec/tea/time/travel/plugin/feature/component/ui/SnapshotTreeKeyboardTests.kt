@@ -34,6 +34,7 @@ import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionData
 import io.github.xlopec.tea.time.travel.plugin.util.invoke
 import io.github.xlopec.tea.time.travel.plugin.util.setTestContent
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Rule
@@ -150,6 +151,25 @@ class SnapshotTreeKeyboardTests {
         awaitIdle()
 
         assertEquals(TestSnapshotId1, actionData.focusedSnapshot)
+    }
+
+    @Test
+    fun `when user selects a value then Copy copies it`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+        onNodeWithTag(MessageTag1).performClick()
+        awaitIdle()
+
+        assertEquals("message 1", actionData.copyText)
+    }
+
+    @Test
+    fun `when user selects a snapshot then Copy has nothing to copy`() = rule {
+        setComponent()
+        onNodeWithTag(Tag(Meta1)).performClick()
+        awaitIdle()
+
+        assertNull(actionData.copyText)
     }
 
     // a click selects the snapshot and toggles it, so the second one leaves it selected and collapsed

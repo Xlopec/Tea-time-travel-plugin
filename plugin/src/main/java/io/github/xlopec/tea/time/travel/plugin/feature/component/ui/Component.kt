@@ -72,11 +72,16 @@ internal fun Component(
         val treeState = rememberTreeState(component.id)
         val selectedSnapshotId = treeState.selected?.root as? SnapshotId
         val focusedSnapshot = selectedSnapshotId.takeIf { treeState.isFocused }
+        val copyText = treeState.selected?.takeIf { treeState.isFocused }?.let(component.filteredSnapshots::valueAt)?.copyText(formatter)
         val actionData = LocalToolWindowActionData.current
 
-        DisposableEffect(actionData, focusedSnapshot) {
+        DisposableEffect(actionData, focusedSnapshot, copyText) {
             actionData?.focusedSnapshot = focusedSnapshot
-            onDispose { actionData?.focusedSnapshot = null }
+            actionData?.copyText = copyText
+            onDispose {
+                actionData?.focusedSnapshot = null
+                actionData?.copyText = null
+            }
         }
         val dependencies = remember(formatter, clipboardManager, platform) {
             PopupDependencies(

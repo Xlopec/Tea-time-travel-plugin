@@ -2,13 +2,18 @@ package io.github.xlopec.tea.time.travel.plugin.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.intellij.openapi.Disposable
+import com.intellij.ide.CopyProvider
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.actionSystem.PlatformDataKeys
 import com.intellij.openapi.actionSystem.UiDataProvider
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.xdebugger.impl.ui.tree.XDebuggerTree
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.MessageHandler
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
@@ -42,6 +47,7 @@ internal class ToolWindowActionData {
     var state: State? = null
     var handler: MessageHandler = {}
     var focusedSnapshot: SnapshotId? = null
+    var copyText: String? = null
     var importSession: () -> Unit = {}
     var exportSession: () -> Unit = {}
     var openSettings: () -> Unit = {}
@@ -67,7 +73,29 @@ internal class ToolWindowPanel(
         sink: DataSink,
     ) {
         sink[ToolWindowActionDataKey] = actionData
+        actionData.copyText?.let { text -> sink[PlatformDataKeys.COPY_PROVIDER] = TextCopyProvider(text) }
     }
+}
+
+// backs the IDE's Copy action, so it copies in the keymap's Copy keys
+private class TextCopyProvider(
+    private val text: String,
+) : CopyProvider {
+
+    override fun getActionUpdateThread() = ActionUpdateThread.EDT
+
+    override fun performCopy(
+        dataContext: DataContext,
+    ) = CopyPasteManager.copyTextToClipboard(text)
+
+    // the state tree's own copy action handles the keys pressed in it
+    override fun isCopyEnabled(
+        dataContext: DataContext,
+    ) = XDebuggerTree.getTree(dataContext) == null
+
+    override fun isCopyVisible(
+        dataContext: DataContext,
+    ) = true
 }
 
 internal class ImportSessionAction : ToolWindowAction() {
