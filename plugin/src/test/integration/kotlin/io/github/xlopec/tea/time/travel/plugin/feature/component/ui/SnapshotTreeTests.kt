@@ -56,6 +56,7 @@ class SnapshotTreeTests {
     val rule = createComposeRule()
 
     private val actionData = ToolWindowActionData()
+    private val platform = TestPlatform()
 
     @Test
     fun `when user presses Down on a collapsed snapshot then the next snapshot is selected`() = rule {
@@ -243,6 +244,37 @@ class SnapshotTreeTests {
         onNodeWithTag(MessageTag1).assertExists()
     }
 
+    @Test
+    fun `when user opens the context menu of a selected snapshot then it shows the snapshot's actions`() = rule {
+        setComponent()
+        select(Meta1)
+        awaitIdle()
+
+        actionData.showPopup!!()
+
+        assertEquals(listOf("Delete all", "Delete", "Preview in app"), platform.popups.last().map(PopupItem::text).take(3))
+    }
+
+    @Test
+    fun `when user opens the context menu of a selected value then it shows the value's actions`() = rule {
+        setComponent()
+        expand(Meta1)
+        onNodeWithTag(MessageTag1).performClick()
+        awaitIdle()
+
+        actionData.showPopup!!()
+
+        assertEquals(listOf("Copy value"), platform.popups.last().map(PopupItem::text))
+    }
+
+    @Test
+    fun `when nothing is selected then there's no context menu to open`() = rule {
+        setComponent()
+        awaitIdle()
+
+        assertNull(actionData.showPopup)
+    }
+
     private fun ComposeContentTestRule.select(
         meta: SnapshotMeta,
     ) {
@@ -266,7 +298,7 @@ class SnapshotTreeTests {
         val state = mutableStateOf(State(TestDebugger(), StartedTestServerStub))
 
         setTestContent {
-            CompositionLocalProvider(LocalPlatform provides TestPlatform(), LocalToolWindowActionData provides actionData) {
+            CompositionLocalProvider(LocalPlatform provides platform, LocalToolWindowActionData provides actionData) {
                 Component(state.value, state.value.debugger.components.getValue(TestComponentId1)) {}
             }
         }

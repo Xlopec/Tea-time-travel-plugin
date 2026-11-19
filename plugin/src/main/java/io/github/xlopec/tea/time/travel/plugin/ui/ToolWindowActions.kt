@@ -42,6 +42,7 @@ private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.ExportSession",
     "TeaTimeTravel.OpenSettings",
     "TeaTimeTravel.JumpToStateTypeSource",
+    "TeaTimeTravel.ShowTreePopup",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here
@@ -51,6 +52,7 @@ internal class ToolWindowActionData {
     var focusedSnapshot: SnapshotId? = null
     var copyText: String? = null
     var sourceType: Type? = null
+    var showPopup: (() -> Unit)? = null
     var importSession: () -> Unit = {}
     var exportSession: () -> Unit = {}
     var openSettings: () -> Unit = {}
@@ -126,6 +128,16 @@ internal class OpenSettingsAction : ToolWindowAction() {
         data: ToolWindowActionData,
         state: State,
     ): () -> Unit = data.openSettings
+}
+
+internal class ShowTreePopupAction : ToolWindowAction() {
+
+    // the state tree opens its own context menu
+    override fun operation(
+        e: AnActionEvent,
+        data: ToolWindowActionData,
+        state: State,
+    ): (() -> Unit)? = data.showPopup.takeIf { XDebuggerTree.getTree(e) == null }
 }
 
 internal class StartServerAction : MessageAction() {

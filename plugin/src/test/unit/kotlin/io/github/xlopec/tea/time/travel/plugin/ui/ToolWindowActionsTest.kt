@@ -253,6 +253,27 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         assertFalse(isEnabled("TeaTimeTravel.JumpToStateTypeSource", ActionData(StartedState, focusedSnapshot = TestSnapshotId1)))
     }
 
+    fun `test show context menu is bound to the context menu key and to Shift F10 on macOS`() {
+        assertEquals(listOf(Shortcut("CONTEXT_MENU")), shortcuts(DefaultKeymap, "TeaTimeTravel.ShowTreePopup"))
+        assertEquals(listOf(Shortcut("CONTEXT_MENU"), Shortcut("shift F10")), shortcuts(MacKeymap, "TeaTimeTravel.ShowTreePopup"))
+    }
+
+    fun `test show context menu opens the snapshot tree's context menu`() {
+        var shown = 0
+
+        perform("TeaTimeTravel.ShowTreePopup", ActionData(StartedState, focusedSnapshot = TestSnapshotId1).apply { showPopup = { shown++ } })
+
+        assertEquals(1, shown)
+    }
+
+    fun `test show context menu leaves the state tree to its own context menu`() {
+        val data = ActionData(StartedState, focusedSnapshot = TestSnapshotId1).apply { showPopup = {} }
+        val stateTree = StateTree(project)
+        Disposer.register(testRootDisposable, stateTree)
+
+        assertFalse(isEnabled("TeaTimeTravel.ShowTreePopup", data, stateTree))
+    }
+
     fun `test deleting is disabled without a focused snapshot`() {
         listOf("TeaTimeTravel.RemoveSnapshot", "TeaTimeTravel.RemoveAllSnapshots").forEach { id ->
             assertFalse(id, isEnabled(id, ActionData(StartedState, focusedSnapshot = null)))

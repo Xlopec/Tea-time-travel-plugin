@@ -16,6 +16,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
@@ -48,6 +49,7 @@ internal interface Platform {
         type: Type
     )
 
+    // shows the popup at the press, or at the focused component without one, e.g. when a key opens it
     fun showPopup(
         items: List<PopupItem>,
         event: MouseEvent?,
@@ -111,22 +113,22 @@ private class PlatformImpl(
         items: List<PopupItem>,
         event: MouseEvent?,
     ) {
-        if (event == null) return
-
         val actions = items.map { item ->
             DumbAwareAction.create(item.text, item.icon) { item.onClick() }
                 .apply { item.shortcutActionId?.let(ActionManager.getInstance()::getAction)?.let(::copyShortcutFrom) }
         }
 
-        JBPopupFactory.getInstance()
+        val popup = JBPopupFactory.getInstance()
             .createActionGroupPopup(
                 null,
                 DefaultActionGroup(actions),
-                DataManager.getInstance().getDataContext(event.component),
+                DataManager.getInstance().getDataContext(event?.component ?: IdeFocusManager.getInstance(project).focusOwner),
                 JBPopupFactory.ActionSelectionAid.SPEEDSEARCH,
                 false,
             )
-            .show(RelativePoint(event))
+
+        // a popup opened by a key has no press to show it at
+        if (event == null) popup.showInFocusCenter() else popup.show(RelativePoint(event))
     }
 
     override fun navigateToSettings() = ApplicationManager.getApplication().invokeLater {

@@ -84,23 +84,30 @@ internal fun Component(
         }
         val sourceType = (focusedValue as? Ref)?.type
         val actionData = LocalToolWindowActionData.current
-
-        DisposableEffect(actionData, focusedSnapshot, copyText, sourceType) {
-            actionData?.focusedSnapshot = focusedSnapshot
-            actionData?.copyText = copyText
-            actionData?.sourceType = sourceType
-            onDispose {
-                actionData?.focusedSnapshot = null
-                actionData?.copyText = null
-                actionData?.sourceType = null
-            }
-        }
         val dependencies = remember(formatter, clipboardManager, platform) {
             PopupDependencies(
                 formatter = formatter,
                 clipboardManager = clipboardManager,
                 platform = platform,
             )
+        }
+        val popupItems: (() -> List<PopupItem>)? = when {
+            focusedKey == null -> null
+            focusedKey.path.isEmpty() -> focusedSnapshot?.let { id -> { snapshotActionItems(component.id, id, state.isStarted, handler) } }
+            else -> focusedValue?.let { value -> { valuePopup(value, dependencies) } }
+        }
+
+        DisposableEffect(actionData, focusedSnapshot, copyText, sourceType, popupItems) {
+            actionData?.focusedSnapshot = focusedSnapshot
+            actionData?.copyText = copyText
+            actionData?.sourceType = sourceType
+            actionData?.showPopup = popupItems?.let { items -> { platform.showPopup(items(), null) } }
+            onDispose {
+                actionData?.focusedSnapshot = null
+                actionData?.copyText = null
+                actionData?.sourceType = null
+                actionData?.showPopup = null
+            }
         }
 
         VerticalSplitLayout(

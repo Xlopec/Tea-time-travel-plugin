@@ -102,6 +102,14 @@
             <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta BACK_SPACE" replace-all="true"/>
         </action>
 
+        <action id="TeaTimeTravel.ShowTreePopup"
+                class="io.github.xlopec.tea.time.travel.plugin.ui.ShowTreePopupAction"
+                text="Show Snapshot Tree Context Menu"
+                description="Shows the context menu of the row selected in the snapshot tree">
+            <keyboard-shortcut keymap="$default" first-keystroke="CONTEXT_MENU"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="shift F10"/>
+        </action>
+
         <action id="TeaTimeTravel.StartServer"
                 class="io.github.xlopec.tea.time.travel.plugin.ui.StartServerAction"
                 text="Start Time Travel Server"
