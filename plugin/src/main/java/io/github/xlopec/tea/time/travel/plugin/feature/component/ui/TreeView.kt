@@ -72,6 +72,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -138,6 +139,10 @@ internal class TreeState(
 ) {
     var selected by mutableStateOf<NodeKey?>(null)
     var isFocused by mutableStateOf(false)
+
+    // Page Up and Page Down move by the rows that fit into the tree
+    var viewportHeight = 0
+    var rowHeight = 0
     private val expanded = mutableStateMapOf<NodeKey, Boolean>()
 
     fun isExpanded(
@@ -210,6 +215,7 @@ internal fun Tree(
         modifier = modifier
             .onKeyEvent { event -> event.type == KeyEventType.KeyDown && treeState.navigate(event.key, treeState.visibleRows(roots)) }
             .onFocusChanged { focus -> treeState.isFocused = focus.hasFocus }
+            .onSizeChanged { size -> treeState.viewportHeight = size.height }
             .focusRequester(focusRequester)
             .focusable()
             .pointerInput(focusRequester) {
@@ -281,12 +287,30 @@ private fun TreeState.navigate(
     val row = rows.getOrNull(index)
 
     return when (key) {
-        Key.DirectionDown -> select(rows.getOrNull(index + 1))
-        Key.DirectionUp -> select(rows.getOrNull(maxOf(index - 1, 0)))
+        in MoveKeys -> select(rows.getOrNull(moveTarget(key, index, rows.lastIndex)))
         Key.DirectionRight -> row != null && expandOrSelectChild(row, rows.getOrNull(index + 1))
         Key.DirectionLeft -> row != null && collapseOrSelectParent(row, rows)
         Key.Enter -> row != null && row.isExpandable && true.also { setExpanded(row.key, !isExpanded(row.key)) }
         else -> false
+    }
+}
+
+private val MoveKeys = setOf(Key.DirectionDown, Key.DirectionUp, Key.MoveHome, Key.MoveEnd, Key.PageDown, Key.PageUp)
+
+private fun TreeState.moveTarget(
+    key: Key,
+    index: Int,
+    lastIndex: Int,
+): Int {
+    val page = if (rowHeight > 0) maxOf(viewportHeight / rowHeight, 1) else 1
+
+    return when (key) {
+        Key.DirectionDown -> index + 1
+        Key.DirectionUp -> maxOf(index - 1, 0)
+        Key.MoveHome -> 0
+        Key.MoveEnd -> lastIndex
+        Key.PageDown -> minOf(index + page, lastIndex)
+        else -> maxOf(index - page, 0)
     }
 }
 
@@ -507,6 +531,7 @@ private fun LeafNode(
 
     TreeRow(
         modifier = modifier
+            .onSizeChanged { size -> state.rowHeight = size.height }
             .selected(state.selected == key, state.isFocused)
             .indentLevel(level)
             .clickable { down, event, _ ->
@@ -537,6 +562,7 @@ private fun ExpandableNode(
 
     TreeRow(
         modifier = modifier
+            .onSizeChanged { size -> state.rowHeight = size.height }
             .selected(state.selected == key, state.isFocused)
             .indentLevel(level)
             // like the IDE's trees, a click selects, a double click or the arrow toggles

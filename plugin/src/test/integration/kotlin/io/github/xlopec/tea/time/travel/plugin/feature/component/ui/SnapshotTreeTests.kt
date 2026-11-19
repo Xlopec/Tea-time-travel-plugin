@@ -275,6 +275,39 @@ class SnapshotTreeTests {
         assertNull(actionData.showPopup)
     }
 
+    @Test
+    fun `when user presses Home then the first row is selected`() = rule {
+        setComponent()
+        select(Meta2)
+
+        press(Key.MoveHome)
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+    }
+
+    @Test
+    fun `when user presses End then the last row is selected`() = rule {
+        setComponent()
+        select(Meta1)
+
+        press(Key.MoveEnd)
+
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+    }
+
+    // both snapshots fit into the tree's page
+    @Test
+    fun `when user presses Page Down and Page Up then the selection moves by a page`() = rule {
+        setComponent()
+        select(Meta1)
+
+        press(Key.PageDown)
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+
+        press(Key.PageUp)
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+    }
+
     private fun ComposeContentTestRule.select(
         meta: SnapshotMeta,
     ) {
