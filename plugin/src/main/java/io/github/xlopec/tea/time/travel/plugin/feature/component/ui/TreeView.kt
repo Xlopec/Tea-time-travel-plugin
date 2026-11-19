@@ -73,10 +73,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -109,7 +114,10 @@ import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.stringValue
 import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
 import io.github.xlopec.tea.time.travel.plugin.util.clickable
+import java.awt.event.KeyEvent as AwtKeyEvent
 import org.jetbrains.jewel.bridge.toComposeColor
+import org.jetbrains.jewel.foundation.Stroke
+import org.jetbrains.jewel.foundation.modifier.border
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Icon
 import org.jetbrains.jewel.ui.component.Text
@@ -126,6 +134,8 @@ internal fun Tag(
 internal fun Tag(
     meta: SnapshotMeta,
 ) = "filtered snapshot: ${meta.id}/${meta.timestamp}"
+
+internal const val SpeedSearchTag = "speed search"
 
 internal val LocalInitialExpandState = compositionLocalOf { false }
 private val LocalTreeFormatter = compositionLocalOf<TreeFormatter> { error("TreeFormatter wasn't provided") }
@@ -152,9 +162,11 @@ internal class TreeState(
     var selection by mutableStateOf(emptySet<NodeKey>())
         private set
     var isFocused by mutableStateOf(false)
+    var searchQuery by mutableStateOf("")
 
     // the rows the tree shows, Shift selects the ones between the anchor and the row
     var roots: List<FilteredSnapshot> = emptyList()
+    var formatter: TreeFormatter = ::toReadableStringShort
     private var anchor: NodeKey? = null
 
     // Page Up and Page Down move by the rows that fit into the tree
@@ -254,13 +266,21 @@ internal fun Tree(
 ) {
     val focusRequester = remember { FocusRequester() }
 
-    SideEffect { treeState.roots = roots }
+    SideEffect {
+        treeState.roots = roots
+        treeState.formatter = formatter
+    }
 
     // the tool window's snapshot actions need the tree focused, so pressing anywhere in it takes the focus
     Box(
         modifier = modifier
-            .onKeyEvent { event -> event.type == KeyEventType.KeyDown && treeState.navigate(event.key, event.isShiftPressed) }
-            .onFocusChanged { focus -> treeState.isFocused = focus.hasFocus }
+            .onKeyEvent { event ->
+                event.type == KeyEventType.KeyDown && (treeState.search(event) || treeState.navigate(event.key, event.isShiftPressed))
+            }
+            .onFocusChanged { focus ->
+                treeState.isFocused = focus.hasFocus
+                if (!focus.hasFocus) treeState.searchQuery = ""
+            }
             .onSizeChanged { size -> treeState.viewportHeight = size.height }
             .focusRequester(focusRequester)
             .focusable()
@@ -299,27 +319,90 @@ internal fun Tree(
                 scrollState = state
             )
         )
+
+        if (treeState.searchQuery.isNotEmpty()) {
+            Text(
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(4.dp)
+                    .background(JewelTheme.globalColors.panelBackground)
+                    .border(Stroke.Alignment.Inside, 1.dp, JewelTheme.globalColors.outlines.focused)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .testTag(SpeedSearchTag),
+                text = "Search for: ${treeState.searchQuery}",
+            )
+        }
     }
 }
 
 private class VisibleRow(
     val key: NodeKey,
+    val label: String,
     val isExpandable: Boolean,
 )
 
 private fun TreeState.visibleRows(): List<VisibleRow> = buildList {
     fun addRows(
         key: NodeKey,
-        children: List<Value>,
+        label: String,
+        children: List<Pair<String, Value>>,
     ) {
-        add(VisibleRow(key, children.isNotEmpty()))
+        add(VisibleRow(key, label, children.isNotEmpty()))
 
         if (children.isNotEmpty() && isExpanded(key)) {
-            children.forEachIndexed { index, child -> addRows(key.child(index), child.children) }
+            children.forEachIndexed { index, (childLabel, child) ->
+                addRows(key.child(index), childLabel, child.labeledChildren(formatter))
+            }
         }
     }
 
-    roots.forEach { root -> addRows(NodeKey(root.meta.id), root.sections.map { (_, value) -> value }) }
+    roots.forEach { root ->
+        addRows(NodeKey(root.meta.id), toReadableString(root), root.sections.map { (_, value) -> formatter(value) to value })
+    }
+}
+
+// type to find a row like the IDE's speed search does, Up and Down go to the other matches, other keys end it
+private fun TreeState.search(
+    event: KeyEvent,
+): Boolean {
+    val char = event.utf16CodePoint.toChar()
+    val isSearching = searchQuery.isNotEmpty()
+
+    return when {
+        event.isCtrlPressed || event.isMetaPressed || event.isAltPressed -> false
+        isTyped(char, isSearching) -> find(searchQuery + char, step = 0)
+        !isSearching -> false
+        event.key == Key.Backspace -> true.also { searchQuery = searchQuery.dropLast(1) }
+        event.key == Key.DirectionDown -> find(searchQuery, step = 1)
+        event.key == Key.DirectionUp -> find(searchQuery, step = -1)
+        else -> {
+            searchQuery = ""
+            event.key == Key.Escape
+        }
+    }
+}
+
+// a search doesn't start with a space, Space previews the selected snapshot
+private fun isTyped(
+    char: Char,
+    isSearching: Boolean,
+) = char != AwtKeyEvent.CHAR_UNDEFINED && !char.isISOControl() && (char != ' ' || isSearching)
+
+// goes through the rows from the selected one, it's the first candidate for a step of 0
+private fun TreeState.find(
+    query: String,
+    step: Int,
+): Boolean {
+    val rows = visibleRows()
+    val start = rows.indexOfFirst { row -> row.key == selected }.coerceAtLeast(0)
+    val direction = if (step < 0) -1 else 1
+
+    searchQuery = query
+    rows.indices
+        .map { offset -> rows[(start + step + offset * direction).mod(rows.size)] }
+        .firstOrNull { row -> row.label.contains(query, ignoreCase = true) }
+        ?.let { row -> select(row.key) }
+
+    return true
 }
 
 // the IDE's tree keys: arrows move, Right and Left also expand and collapse, Enter toggles
@@ -413,6 +496,14 @@ private val FilteredSnapshot.sections: List<Pair<String, Value>>
     } else {
         listOfNotNull(message?.let { "Message" to it }, state?.let { "State" to it }, commands?.let { "Commands" to it })
     }
+
+private fun Value.labeledChildren(
+    formatter: TreeFormatter,
+): List<Pair<String, Value>> = when (this) {
+    is Ref -> properties.map { property -> "${property.name}=${formatter(property.v)}" to property.v }
+    is CollectionWrapper -> items.mapIndexed { index, value -> "[$index] = ${formatter(value)}" to value }
+    is StringWrapper, is CharWrapper, is NumberWrapper, is BooleanWrapper, Null -> emptyList()
+}
 
 private val Value.children: List<Value>
     get() = when (this) {
@@ -529,8 +620,8 @@ private fun ReferenceSubTree(
         if (state.isExpanded(key)) {
             val formatter = LocalTreeFormatter.current
 
-            ref.properties.forEachIndexed { index, property ->
-                SubTree(property.v, key.child(index), level + 1, "${property.name}=${formatter(property.v)}", state, valuePopupItems)
+            ref.labeledChildren(formatter).forEachIndexed { index, (label, value) ->
+                SubTree(value, key.child(index), level + 1, label, state, valuePopupItems)
             }
         }
     }
@@ -569,8 +660,8 @@ private fun CollectionSubTree(
         if (state.isExpanded(key)) {
             val formatter = LocalTreeFormatter.current
 
-            collection.items.forEachIndexed { index, value ->
-                SubTree(value, key.child(index), level + 1, "[$index] = ${formatter(value)}", state, valuePopupItems)
+            collection.labeledChildren(formatter).forEachIndexed { index, (label, value) ->
+                SubTree(value, key.child(index), level + 1, label, state, valuePopupItems)
             }
         }
     }

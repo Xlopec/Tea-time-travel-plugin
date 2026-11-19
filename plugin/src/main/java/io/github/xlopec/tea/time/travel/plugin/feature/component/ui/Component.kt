@@ -74,7 +74,10 @@ internal fun Component(
         // a snapshot the filter hides isn't selected, so nothing acts on it unseen
         val selectedSnapshotId = (treeState.selected?.root as? SnapshotId)
             ?.takeIf { id -> component.filteredSnapshots.any { snapshot -> snapshot.meta.id == id } }
-        val focusedSnapshots = component.visibleSnapshotIds(treeState.selection).takeIf { treeState.isFocused }.orEmpty()
+        // while the user types a search, its keys such as Space and Backspace go to the tree
+        val focusedSnapshots = component.visibleSnapshotIds(treeState.selection)
+            .takeIf { treeState.isFocused && treeState.searchQuery.isEmpty() }
+            .orEmpty()
         val focusedKey = treeState.selected?.takeIf { treeState.isFocused }
         val focusedValue = focusedKey?.let(component.filteredSnapshots::valueAt)
         val copyText = if (focusedKey?.path?.isEmpty() == true) {

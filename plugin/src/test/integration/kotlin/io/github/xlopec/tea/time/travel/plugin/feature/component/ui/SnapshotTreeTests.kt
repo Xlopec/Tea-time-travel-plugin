@@ -7,6 +7,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -364,6 +365,62 @@ class SnapshotTreeTests {
         actionData.showPopup!!()
 
         assertEquals(listOf("Delete all", "Delete"), platform.popups.last().map(PopupItem::text))
+    }
+
+    @Test
+    fun `when user types in the tree then the first matching row is selected and the query shows`() = rule {
+        setComponent()
+        select(Meta1)
+
+        press(Key.Two)
+
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+        onNodeWithTag(SpeedSearchTag).assertTextEquals("Search for: 2")
+    }
+
+    @Test
+    fun `when user types a query that matches a row inside a snapshot then that row is selected`() = rule {
+        setComponent()
+        expand(Meta1)
+
+        // only the state row has "te"
+        press(Key.T)
+        press(Key.E)
+
+        onNodeWithTag(Tag(StringWrapper("state 1"))).assertIsSelected()
+    }
+
+    @Test
+    fun `when user presses Backspace then the query loses its last character`() = rule {
+        setComponent()
+        select(Meta1)
+        press(Key.Two)
+
+        press(Key.Backspace)
+
+        onNodeWithTag(SpeedSearchTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `when user presses Escape then the search ends and the selection stays`() = rule {
+        setComponent()
+        select(Meta1)
+        press(Key.Two)
+
+        press(Key.Escape)
+
+        onNodeWithTag(SpeedSearchTag).assertDoesNotExist()
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+    }
+
+    @Test
+    fun `while user searches then the snapshot actions leave the keys to the search`() = rule {
+        setComponent()
+        select(Meta1)
+
+        press(Key.Two)
+
+        assertEquals(emptySet(), actionData.focusedSnapshots)
     }
 
     private inline fun ComposeContentTestRule.withKeyDown(
