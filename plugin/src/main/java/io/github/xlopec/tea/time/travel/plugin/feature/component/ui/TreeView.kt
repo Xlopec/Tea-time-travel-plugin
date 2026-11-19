@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -132,6 +133,7 @@ internal class TreeState(
     private val initiallyExpanded: Boolean,
 ) {
     var selected by mutableStateOf<NodeKey?>(null)
+    var isFocused by mutableStateOf(false)
     private val expanded = mutableStateMapOf<NodeKey, Boolean>()
 
     fun isExpanded(
@@ -203,6 +205,7 @@ internal fun Tree(
     Box(
         modifier = modifier
             .onKeyEvent { event -> event.type == KeyEventType.KeyDown && treeState.navigate(event.key, treeState.visibleRows(roots)) }
+            .onFocusChanged { focus -> treeState.isFocused = focus.hasFocus }
             .focusRequester(focusRequester)
             .focusable()
             .pointerInput(focusRequester) {
@@ -491,7 +494,7 @@ private fun LeafNode(
 
     TreeRow(
         modifier = modifier
-            .selected(state.selected == key)
+            .selected(state.selected == key, state.isFocused)
             .indentLevel(level)
             // TODO: should handle both left and right clicks
             .clickable { event ->
@@ -522,7 +525,7 @@ private fun ExpandableNode(
 
     TreeRow(
         modifier = modifier
-            .selected(state.selected == key)
+            .selected(state.selected == key, state.isFocused)
             .indentLevel(level)
             .clickable { event ->
                 state.selected = key
@@ -574,6 +577,7 @@ private fun TreeRow(
 @Composable
 private fun Modifier.selected(
     isSelected: Boolean,
+    isFocused: Boolean,
 ): Modifier {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
@@ -581,7 +585,13 @@ private fun Modifier.selected(
 
     return bringIntoViewRequester(bringIntoViewRequester)
         .semantics { selected = isSelected }
-        .background(if (isSelected) JewelTheme.treeStyle.colors.backgroundSelected else Color.Unspecified)
+        .background(
+            when {
+                !isSelected -> Color.Unspecified
+                isFocused -> JewelTheme.treeStyle.colors.backgroundSelectedActive
+                else -> JewelTheme.treeStyle.colors.backgroundSelected
+            },
+        )
 }
 
 private fun Modifier.indentLevel(

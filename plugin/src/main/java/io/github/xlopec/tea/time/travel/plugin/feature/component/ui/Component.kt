@@ -9,13 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -75,8 +71,7 @@ internal fun Component(
         val platform = LocalPlatform.current
         val treeState = rememberTreeState(component.id)
         val selectedSnapshotId = treeState.selected?.root as? SnapshotId
-        var snapshotsFocused by remember { mutableStateOf(false) }
-        val focusedSnapshot = selectedSnapshotId.takeIf { snapshotsFocused }
+        val focusedSnapshot = selectedSnapshotId.takeIf { treeState.isFocused }
         val actionData = LocalToolWindowActionData.current
 
         DisposableEffect(actionData, focusedSnapshot) {
@@ -95,8 +90,7 @@ internal fun Component(
             first = {
                 Tree(
                     modifier = Modifier.fillMaxSize()
-                        .border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color)
-                        .onFocusChanged { focus -> snapshotsFocused = focus.hasFocus },
+                        .border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
                     roots = component.filteredSnapshots,
                     formatter = formatter,
                     valuePopupItems = { valuePopup(it, dependencies) },
