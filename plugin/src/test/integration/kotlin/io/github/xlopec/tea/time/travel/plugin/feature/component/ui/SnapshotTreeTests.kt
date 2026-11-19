@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -20,7 +19,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import com.intellij.openapi.util.SystemInfo
 import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
@@ -222,23 +220,24 @@ class SnapshotTreeTests {
     }
 
     @Test
-    fun `when user clicks a collapsed snapshot then it's selected and stays collapsed`() = rule {
+    fun `when user clicks a snapshot then it's selected and expands and collapses`() = rule {
         setComponent()
 
-        select(Meta1)
-
+        onNodeWithTag(Tag(Meta1)).performClick()
         onNodeWithTag(Tag(Meta1)).assertIsSelected()
+        onNodeWithTag(MessageTag1).assertExists()
+
+        onNodeWithTag(Tag(Meta1)).performClick()
         onNodeWithTag(MessageTag1).assertDoesNotExist()
     }
 
     @Test
-    fun `when user double clicks a snapshot then it expands and collapses`() = rule {
+    fun `when user clicks a snapshot with the platform modifier then it isn't toggled`() = rule {
         setComponent()
+        select(Meta2)
 
-        expand(Meta1)
-        onNodeWithTag(MessageTag1).assertExists()
+        withKeyDown(PlatformModifier) { click(Meta1) }
 
-        onNodeWithTag(Tag(Meta1)).performMouseInput { doubleClick() }
         onNodeWithTag(MessageTag1).assertDoesNotExist()
     }
 
@@ -320,7 +319,7 @@ class SnapshotTreeTests {
         setComponent()
         select(Meta1)
 
-        withKeyDown(PlatformModifier) { select(Meta2) }
+        withKeyDown(PlatformModifier) { click(Meta2) }
 
         onNodeWithTag(Tag(Meta1)).assertIsSelected()
         onNodeWithTag(Tag(Meta2)).assertIsSelected()
@@ -331,9 +330,9 @@ class SnapshotTreeTests {
     fun `when user clicks a selected snapshot with the platform modifier then it leaves the selection`() = rule {
         setComponent()
         select(Meta1)
-        withKeyDown(PlatformModifier) { select(Meta2) }
+        withKeyDown(PlatformModifier) { click(Meta2) }
 
-        withKeyDown(PlatformModifier) { select(Meta1) }
+        withKeyDown(PlatformModifier) { click(Meta1) }
 
         onNodeWithTag(Tag(Meta1)).assertIsNotSelected()
         assertEquals(setOf(TestSnapshotId2), actionData.focusedSnapshots)
@@ -344,7 +343,7 @@ class SnapshotTreeTests {
         setComponent()
         select(Meta1)
 
-        withKeyDown(Key.ShiftLeft) { select(Meta2) }
+        withKeyDown(Key.ShiftLeft) { click(Meta2) }
 
         onNodeWithTag(Tag(Meta1)).assertIsSelected()
         onNodeWithTag(Tag(Meta2)).assertIsSelected()
@@ -364,7 +363,7 @@ class SnapshotTreeTests {
     fun `when user opens the context menu of several snapshots then it offers deleting them only`() = rule {
         setComponent()
         select(Meta1)
-        withKeyDown(PlatformModifier) { select(Meta2) }
+        withKeyDown(PlatformModifier) { click(Meta2) }
         awaitIdle()
 
         actionData.showPopup!!()
@@ -461,7 +460,15 @@ class SnapshotTreeTests {
         onNode(isFocused()).performKeyInput { keyUp(key) }
     }
 
+    // a click toggles the snapshot too, so the second one leaves it selected and collapsed
     private fun ComposeContentTestRule.select(
+        meta: SnapshotMeta,
+    ) {
+        onNodeWithTag(Tag(meta)).performClick()
+        onNodeWithTag(Tag(meta)).performClick()
+    }
+
+    private fun ComposeContentTestRule.click(
         meta: SnapshotMeta,
     ) {
         onNodeWithTag(Tag(meta)).performClick()
@@ -470,7 +477,7 @@ class SnapshotTreeTests {
     private fun ComposeContentTestRule.expand(
         meta: SnapshotMeta,
     ) {
-        onNodeWithTag(Tag(meta)).performMouseInput { doubleClick() }
+        onNodeWithTag(Tag(meta)).performClick()
     }
 
     private suspend fun ComposeContentTestRule.press(

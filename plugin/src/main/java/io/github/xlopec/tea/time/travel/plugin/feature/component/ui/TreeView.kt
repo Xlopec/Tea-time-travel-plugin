@@ -481,15 +481,19 @@ private fun TreeState.select(
     return true
 }
 
-// like the IDE's trees: Shift selects a range, the platform modifier adds or removes a row
+// like the IDE's trees: Shift selects a range, the platform modifier adds or removes a row,
+// true for a plain click, which toggles the row too
 private fun TreeState.click(
     key: NodeKey,
     down: PointerEvent,
-) = when {
-    down.isPopupTrigger -> if (key !in selection) select(key) else Unit
-    down.keyboardModifiers.isShiftPressed -> selectRange(key)
-    if (SystemInfo.isMac) down.keyboardModifiers.isMetaPressed else down.keyboardModifiers.isCtrlPressed -> toggleSelection(key)
-    else -> select(key)
+): Boolean {
+    when {
+        down.isPopupTrigger -> if (key !in selection) select(key)
+        down.keyboardModifiers.isShiftPressed -> selectRange(key)
+        if (SystemInfo.isMac) down.keyboardModifiers.isMetaPressed else down.keyboardModifiers.isCtrlPressed -> toggleSelection(key)
+        else -> return true.also { select(key) }
+    }
+    return false
 }
 
 internal fun List<FilteredSnapshot>.valueAt(
@@ -695,7 +699,7 @@ private fun LeafNode(
             .onSizeChanged { size -> state.rowHeight = size.height }
             .selected(key in state.selection, state.isFocused)
             .indentLevel(level)
-            .clickable { down, event, _ ->
+            .clickable { down, event ->
                 state.click(key, down)
 
                 if (down.isPopupTrigger) {
@@ -726,13 +730,12 @@ private fun ExpandableNode(
             .onSizeChanged { size -> state.rowHeight = size.height }
             .selected(key in state.selection, state.isFocused)
             .indentLevel(level)
-            // like the IDE's trees, a click selects, a double click or the arrow toggles
-            .clickable { down, event, isDoubleClick ->
-                state.click(key, down)
+            .clickable { down, event ->
+                val isPlainClick = state.click(key, down)
 
                 if (down.isPopupTrigger) {
                     platform.showPopup(popupItems(), event)
-                } else if (isDoubleClick) {
+                } else if (isPlainClick) {
                     state.setExpanded(key, !isExpanded)
                 }
             },
@@ -740,12 +743,6 @@ private fun ExpandableNode(
         icon = icon,
         leadingIcon = {
             Icon(
-                modifier = Modifier.pointerInput(key, isExpanded) {
-                    awaitEachGesture {
-                        awaitFirstDown().consume()
-                        state.setExpanded(key, !isExpanded)
-                    }
-                },
                 key = if (isExpanded) AllIconsKeys.General.ChevronDown else AllIconsKeys.General.ChevronRight,
                 contentDescription = if (isExpanded) "Collapse" else "Expand",
             )

@@ -13,7 +13,6 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isOutOfBounds
-import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeConsumed
 import java.awt.event.MouseEvent
@@ -22,22 +21,12 @@ import kotlinx.coroutines.coroutineScope
 @OptIn(ExperimentalFoundationApi::class)
 // event is the press as an AWT event, absent when the press doesn't come from AWT, e.g. in tests
 internal fun Modifier.clickable(
-    onClick: (down: PointerEvent, event: MouseEvent?, isDoubleClick: Boolean) -> Unit,
+    onClick: (down: PointerEvent, event: MouseEvent?) -> Unit,
 ) = composed {
     val onClickState = rememberUpdatedState(onClick)
 
     pointerInput(Unit) {
-        // a primary click soon after the previous one completes a double click
-        var previousClickUpMillis: Long? = null
-
-        detectTapWithContext { down, up ->
-            val isPrimary = down.buttons.isPrimaryPressed
-            val isDoubleClick = isPrimary && previousClickUpMillis
-                ?.let { millis -> down.changes.first().uptimeMillis - millis <= viewConfiguration.doubleTapTimeoutMillis } == true
-
-            previousClickUpMillis = up.changes.first().uptimeMillis.takeIf { isPrimary && !isDoubleClick }
-            onClickState.value(down, down.awtEventOrNull, isDoubleClick)
-        }
+        detectTapWithContext { down, _ -> onClickState.value(down, down.awtEventOrNull) }
     }
 }
 
@@ -67,8 +56,7 @@ private suspend fun AwaitPointerEventScope.awaitEventFirstDown(): PointerEvent {
     do {
         event = awaitPointerEvent()
     } while (
-        // a press a child consumed, e.g. a tree row's expand arrow, isn't a click on the parent
-        !event.changes.all { it.changedToDown() } || event.changes.any { it.isConsumed }
+        !event.changes.all { it.changedToDown() }
     )
     return event
 }
