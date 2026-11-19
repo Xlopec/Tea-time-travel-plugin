@@ -113,8 +113,12 @@ internal fun Component(
         VerticalSplitLayout(
             first = {
                 Tree(
-                    modifier = Modifier.fillMaxSize()
-                        .border(Stroke.Alignment.Inside, 1.dp, JewelTheme.dividerStyle.color),
+                    // the outline shows the focus, even when no row is selected
+                    modifier = Modifier.fillMaxSize().border(
+                        Stroke.Alignment.Inside,
+                        1.dp,
+                        if (treeState.isFocused) JewelTheme.globalColors.outlines.focused else JewelTheme.dividerStyle.color,
+                    ),
                     roots = component.filteredSnapshots,
                     formatter = formatter,
                     valuePopupItems = { valuePopup(it, dependencies) },

@@ -34,6 +34,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -87,6 +90,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.util.ui.JBUI
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CharWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
@@ -101,6 +105,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.stringValue
 import io.github.xlopec.tea.time.travel.plugin.ui.LocalPlatform
 import io.github.xlopec.tea.time.travel.plugin.util.clickable
+import org.jetbrains.jewel.bridge.toComposeColor
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Icon
 import org.jetbrains.jewel.ui.component.Text
@@ -625,16 +630,21 @@ private fun Modifier.selected(
     isFocused: Boolean,
 ): Modifier {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
 
     LaunchedEffect(isSelected) { if (isSelected) bringIntoViewRequester.bringIntoView() }
 
     return bringIntoViewRequester(bringIntoViewRequester)
+        .hoverable(interactionSource)
         .semantics { selected = isSelected }
         .background(
             when {
-                !isSelected -> Color.Unspecified
-                isFocused -> JewelTheme.treeStyle.colors.backgroundSelectedActive
-                else -> JewelTheme.treeStyle.colors.backgroundSelected
+                isSelected && isFocused -> JewelTheme.treeStyle.colors.backgroundSelectedActive
+                isSelected -> JewelTheme.treeStyle.colors.backgroundSelected
+                // Jewel's tree style has no hover color
+                isHovered -> JBUI.CurrentTheme.Tree.Hover.background(isFocused).toComposeColor()
+                else -> Color.Unspecified
             },
         )
 }
