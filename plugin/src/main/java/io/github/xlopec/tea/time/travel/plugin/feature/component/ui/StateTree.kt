@@ -32,7 +32,9 @@ import io.github.xlopec.tea.time.travel.plugin.model.Null
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
+import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
+import io.github.xlopec.tea.time.travel.plugin.ui.ToolWindowActionDataKey
 
 private const val PopupGroupId = "TeaTimeTravel.StateTreePopup"
 
@@ -102,15 +104,15 @@ internal class JumpToStateTypeSourceAction : DumbAwareAction() {
     override fun update(
         e: AnActionEvent,
     ) {
-        e.presentation.isEnabled = e.selectedRef != null
+        e.presentation.isEnabled = e.sourceType != null
     }
 
     override fun actionPerformed(
         e: AnActionEvent,
     ) {
         val project = e.project ?: return
-        val ref = e.selectedRef ?: return
-        Platform(project, PluginLogger).navigateToSources(ref.type)
+        val type = e.sourceType ?: return
+        Platform(project, PluginLogger).navigateToSources(type)
     }
 }
 
@@ -135,6 +137,10 @@ private class RootXValue(
 private object PlainTextEditorsProvider : XDebuggerEditorsProvider() {
     override fun getFileType(): FileType = PlainTextFileType.INSTANCE
 }
+
+// the state tree's selection while it has focus, else the snapshot tree's
+private val AnActionEvent.sourceType: Type?
+    get() = if (XDebuggerTree.getTree(this) == null) getData(ToolWindowActionDataKey)?.sourceType else selectedRef?.type
 
 private val AnActionEvent.selectedRef: Ref?
     get() = ((XDebuggerTree.getTree(this)?.selectionPath?.lastPathComponent as? XValueNodeImpl)?.valueContainer as? StateXValue)

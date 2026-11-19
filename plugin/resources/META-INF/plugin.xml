@@ -45,7 +45,8 @@
         <action id="TeaTimeTravel.JumpToStateTypeSource"
                 class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.JumpToStateTypeSourceAction"
                 text="Jump to Type Source"
-                icon="AllIcons.Actions.Find"/>
+                icon="AllIcons.Actions.Find"
+                use-shortcut-of="XDebugger.JumpToTypeSource"/>
 
         <action id="TeaTimeTravel.PreviewSnapshot"
                 class="io.github.xlopec.tea.time.travel.plugin.feature.component.ui.PreviewSnapshotAction"

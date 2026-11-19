@@ -21,6 +21,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.ui.ScrollPaneFactory
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
@@ -74,15 +75,24 @@ internal fun Component(
         val selectedSnapshotId = (treeState.selected?.root as? SnapshotId)
             ?.takeIf { id -> component.filteredSnapshots.any { snapshot -> snapshot.meta.id == id } }
         val focusedSnapshot = selectedSnapshotId.takeIf { treeState.isFocused }
-        val copyText = treeState.selected?.takeIf { treeState.isFocused }?.let(component.filteredSnapshots::valueAt)?.copyText(formatter)
+        val focusedKey = treeState.selected?.takeIf { treeState.isFocused }
+        val focusedValue = focusedKey?.let(component.filteredSnapshots::valueAt)
+        val copyText = if (focusedKey?.path?.isEmpty() == true) {
+            component.filteredSnapshots.firstOrNull { snapshot -> snapshot.meta.id == focusedKey.root }?.let(::toReadableString)
+        } else {
+            focusedValue?.copyText(formatter)
+        }
+        val sourceType = (focusedValue as? Ref)?.type
         val actionData = LocalToolWindowActionData.current
 
-        DisposableEffect(actionData, focusedSnapshot, copyText) {
+        DisposableEffect(actionData, focusedSnapshot, copyText, sourceType) {
             actionData?.focusedSnapshot = focusedSnapshot
             actionData?.copyText = copyText
+            actionData?.sourceType = sourceType
             onDispose {
                 actionData?.focusedSnapshot = null
                 actionData?.copyText = null
+                actionData?.sourceType = null
             }
         }
         val dependencies = remember(formatter, clipboardManager, platform) {

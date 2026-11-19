@@ -41,7 +41,9 @@ internal fun valuePopup(
 ): List<PopupItem> = listOfNotNull(
     copyItem(value.copyText(dependencies.formatter), dependencies),
     (value as? Ref)?.let { ref ->
-        PopupItem("Jump to sources", AllIcons.Nodes.Class) { dependencies.platform.navigateToSources(ref.type) }
+        PopupItem("Jump to sources", AllIcons.Nodes.Class, "TeaTimeTravel.JumpToStateTypeSource") {
+            dependencies.platform.navigateToSources(ref.type)
+        }
     },
 )
 
@@ -93,4 +95,4 @@ internal fun snapshotActionItems(
 private fun copyItem(
     clipboard: String,
     dependencies: PopupDependencies,
-) = PopupItem("Copy value", AllIcons.Actions.Copy) { dependencies.clipboardManager.setText(AnnotatedString(clipboard)) }
+) = PopupItem("Copy value", AllIcons.Actions.Copy, "\$Copy") { dependencies.clipboardManager.setText(AnnotatedString(clipboard)) }

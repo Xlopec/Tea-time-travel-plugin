@@ -20,6 +20,7 @@ import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.canExport
 import io.github.xlopec.tea.time.travel.plugin.model.canStart
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
@@ -40,6 +41,7 @@ private val ToolWindowActionIds = listOf(
     "TeaTimeTravel.ImportSession",
     "TeaTimeTravel.ExportSession",
     "TeaTimeTravel.OpenSettings",
+    "TeaTimeTravel.JumpToStateTypeSource",
 )
 
 // the IDE looks action data up in the Swing hierarchy, so the composition keeps what the tool window's actions act on here
@@ -48,6 +50,7 @@ internal class ToolWindowActionData {
     var handler: MessageHandler = {}
     var focusedSnapshot: SnapshotId? = null
     var copyText: String? = null
+    var sourceType: Type? = null
     var importSession: () -> Unit = {}
     var exportSession: () -> Unit = {}
     var openSettings: () -> Unit = {}

@@ -18,6 +18,7 @@ import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotMeta1
+import io.github.xlopec.tea.time.travel.plugin.data.TestUserValue
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.PreviewSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveAllSnapshots
@@ -235,6 +236,21 @@ class ToolWindowActionsTest : BasePlatformTestCase() {
         val panel = ToolWindowPanel(JPanel(), ToolWindowActionData(), testRootDisposable)
 
         assertNull(PlatformDataKeys.COPY_PROVIDER.getData(context(panel)))
+    }
+
+    fun `test jump to type source is bound to the debugger's jump to type source keys`() {
+        assertEquals(shortcuts(DefaultKeymap, "XDebugger.JumpToTypeSource"), shortcuts(DefaultKeymap, "TeaTimeTravel.JumpToStateTypeSource"))
+        assertEquals(listOf(Shortcut("shift F4")), shortcuts(DefaultKeymap, "TeaTimeTravel.JumpToStateTypeSource"))
+    }
+
+    fun `test jump to type source is enabled for an object selected in the snapshot tree`() {
+        val data = ActionData(StartedState, focusedSnapshot = TestSnapshotId1).apply { sourceType = TestUserValue.type }
+
+        assertTrue(isEnabled("TeaTimeTravel.JumpToStateTypeSource", data))
+    }
+
+    fun `test jump to type source is disabled without a selected object`() {
+        assertFalse(isEnabled("TeaTimeTravel.JumpToStateTypeSource", ActionData(StartedState, focusedSnapshot = TestSnapshotId1)))
     }
 
     fun `test deleting is disabled without a focused snapshot`() {

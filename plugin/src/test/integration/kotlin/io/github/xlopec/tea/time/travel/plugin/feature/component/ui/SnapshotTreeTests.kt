@@ -173,12 +173,33 @@ class SnapshotTreeTests {
     }
 
     @Test
-    fun `when user selects a snapshot then Copy has nothing to copy`() = rule {
+    fun `when user selects a snapshot then Copy copies its row`() = rule {
         setComponent()
-        expand(Meta1)
+        select(Meta1)
         awaitIdle()
 
-        assertNull(actionData.copyText)
+        assertEquals(toReadableString(FilteredSnapshot(Meta1, StringWrapper("message 1"))), actionData.copyText)
+    }
+
+    @Test
+    fun `when user selects an object value then Jump to Source can open its type`() = rule {
+        setComponent()
+        expand(Meta2)
+
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        assertEquals(TestUserValue.type, actionData.sourceType)
+    }
+
+    @Test
+    fun `when user selects a primitive value then Jump to Source has no type to open`() = rule {
+        setComponent()
+        expand(Meta1)
+        onNodeWithTag(MessageTag1).performClick()
+        awaitIdle()
+
+        assertNull(actionData.sourceType)
     }
 
     @Test
