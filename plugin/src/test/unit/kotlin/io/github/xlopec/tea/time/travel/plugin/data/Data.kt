@@ -19,8 +19,6 @@
 package io.github.xlopec.tea.time.travel.plugin.data
 
 import arrow.core.Either
-import com.google.gson.JsonElement
-import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Host
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.Port
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
@@ -44,11 +42,13 @@ import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.protocol.ClientMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
 import kotlin.uuid.Uuid
+import kotlinx.serialization.json.JsonElement
 
 val TestHost = Host.newOrNull("localhost")!!
 val TestPort = Port(123)
@@ -151,18 +151,16 @@ val TestUserValue = Ref(
                             Type.of("java.util.URL"),
                             setOf(
                                 Property("domain", StringWrapper("google")),
-                                // LazilyParsedNumber is workaround since Number != LazilyParsedNumber,
-                                // LazilyParsedNumber might be compared only with other lazily parsed numbers
-                                Property("port", NumberWrapper(LazilyParsedNumber(8080.toString()))),
-                                Property("protocol", StringWrapper("https"))
+                                Property("port", NumberWrapper(BigDecimal(8080.toString()))),
+                                Property("protocol", StringWrapper("https")),
                             ),
-                        )
+                        ),
                     ),
-                )
-            )
+                ),
+            ),
         ),
         Property("position", StringWrapper("Developer")),
-    )
+    ),
 )
 val TestAppStateValue =
     Ref(

@@ -18,9 +18,6 @@
 
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
-import com.google.gson.Gson
-import com.google.gson.JsonElement
-import com.google.gson.JsonParser
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
@@ -46,7 +43,6 @@ import io.github.xlopec.tea.time.travel.protocol.NotifyComponentSynced
 import io.github.xlopec.tea.time.travel.protocol.NotifyCursorMoved
 import io.github.xlopec.tea.time.travel.protocol.NotifyRestarted
 import io.github.xlopec.tea.time.travel.protocol.NotifyResumed
-import io.github.xlopec.tea.time.travel.protocol.NotifyServer
 import io.github.xlopec.tea.time.travel.protocol.NotifySnapshotNotFound
 import io.github.xlopec.tea.time.travel.protocol.ProtocolVersion
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
@@ -66,6 +62,13 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.slf4j.event.Level
 import java.time.LocalDateTime.now
 import kotlin.time.Duration.Companion.seconds
@@ -75,10 +78,9 @@ class KtorServer(
     override val address: ServerAddress,
     private val events: MutableSharedFlow<Message>,
     private val calls: MutableSharedFlow<RemoteCall> = MutableSharedFlow(),
-    private val gson: Gson = PacketGson(),
 ) : Server {
 
-    private val server = ServerEngine(address, events, calls, gson)
+    private val server = ServerEngine(address, events, calls)
 
     fun start() {
         server.start()
@@ -114,7 +116,6 @@ private fun ServerEngine(
     address: ServerAddress,
     events: MutableSharedFlow<Message>,
     calls: MutableSharedFlow<RemoteCall>,
-    gson: Gson
 ): EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration> =
     embeddedServer(
         CIO,
@@ -141,7 +142,7 @@ private fun ServerEngine(
             webSocket("/") {
 
                 launch {
-                    calls.collect { call -> outgoing.processOutgoingCall(call, gson) }
+                    calls.collect { call -> outgoing.processOutgoingCall(call) }
                 }
 
                 for (frame in incoming) {
@@ -154,7 +155,7 @@ private fun ServerEngine(
                     }
 
                     if (frame is Frame.Text) {
-                        processIncomingFrame(frame, events, gson)
+                        processIncomingFrame(frame, events)
                     }
                 }
             }
@@ -163,12 +164,7 @@ private fun ServerEngine(
 
 private suspend fun SendChannel<Frame>.processOutgoingCall(
     remoteCall: RemoteCall,
-    gson: Gson
-) {
-    val json = gson.toJson(NotifyClient(remoteCall.callId, remoteCall.component, remoteCall.message))
-
-    send(Frame.Text(json))
-}
+) = send(Frame.Text(NotifyClient(remoteCall.callId, remoteCall.component, remoteCall.message).toJson()))
 
 // Checked before decoding, a client speaking another protocol version may send packets the decoder can't read.
 // Clients that don't tell their version speak protocol v1
@@ -178,15 +174,19 @@ private val VersionedPackets = setOf(NotifyComponentAttached::class.java.name, N
 private fun incompatibleClientOrNull(
     json: String,
 ): IncompatibleClientException? {
-    val packet = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
-    val payload = packet.getAsJsonObject("payload")?.takeIf { it["@type"]?.asString in VersionedPackets } ?: return null
-    val version = payload["protocolVersion"]?.asInt ?: 1
+    val packet = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return null
+    val payload = (packet["payload"] as? JsonObject)
+        ?.takeIf { payload -> payload["@type"]?.jsonPrimitive?.contentOrNull in VersionedPackets }
+        ?: return null
+    val version = payload["protocolVersion"]?.jsonPrimitive?.intOrNull ?: 1
 
     return if (version == ProtocolVersion) {
         null
     } else {
+        val componentId = packet["componentId"]?.jsonPrimitive?.contentOrNull
+
         IncompatibleClientException(
-            "Component \"${packet["componentId"]?.asString}\" speaks protocol version $version, but the plugin speaks " +
+            "Component \"$componentId\" speaks protocol version $version, but the plugin speaks " +
                 "$ProtocolVersion. Update the tea-time-travel library or the plugin, so they match",
         )
     }
@@ -195,12 +195,10 @@ private fun incompatibleClientOrNull(
 private suspend fun processIncomingFrame(
     frame: Frame.Text,
     events: MutableSharedFlow<Message>,
-    gson: Gson
 ) =
     withContext(IO) {
         try {
-            val json = frame.readText()
-            val packet = gson.fromJson<NotifyServer<JsonElement>>(json, NotifyServer::class.java)
+            val packet = ServerPacket(frame.readText())
 
             when (val message = packet.payload) {
                 is NotifyComponentSnapshot -> events.emit(
@@ -228,9 +226,9 @@ private fun NotifyComponentSnapshot<JsonElement>.toNotification(
 ) = AppendSnapshot(
     componentId,
     meta,
-    message.asJsonObject.toValue(),
-    oldState.asJsonObject.toValue(),
-    newState.asJsonObject.toValue(),
+    message.toValue(),
+    oldState.toValue(),
+    newState.toValue(),
     commands.toCollectionWrapper(),
 )
 
@@ -252,7 +250,7 @@ private fun NotifyComponentSynced<JsonElement>.toNotification(
 private fun NotifyComponentAttached<JsonElement>.toNotification(
     id: ComponentId,
     meta: SnapshotMeta
-) = ComponentAttached(id, meta, state.asJsonObject.toValue(), commands.toCollectionWrapper())
+) = ComponentAttached(id, meta, state.toValue(), commands.toCollectionWrapper())
 
 // snapshot ids are assigned by the client, so the plugin and the client refer to the same snapshot
 private fun SnapshotMeta(

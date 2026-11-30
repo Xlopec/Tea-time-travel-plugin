@@ -1,9 +1,5 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
-import com.google.gson.JsonElement
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
-import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.AppendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentAttached
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentSynced
@@ -36,10 +32,16 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import java.math.BigDecimal
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import java.net.ServerSocket
 import kotlin.test.assertContains
@@ -67,7 +69,7 @@ internal class ProtocolContractTest {
 
     @Test
     fun `server rejects a client speaking another protocol version`() = exchange { _, events ->
-        send(Frame.Text(fixture("attached.json") { payload -> payload.addProperty("protocolVersion", 1) }))
+        send(Frame.Text(fixture("attached.json") { payload -> payload["protocolVersion"] = JsonPrimitive(1) }))
 
         assertProtocolMismatch(events.first())
         assertNull(incoming.receiveCatching().getOrNull(), "server must close the connection")
@@ -117,7 +119,7 @@ internal class ProtocolContractTest {
 
     @Test
     fun `server rejects a client syncing in another protocol version`() = exchange { _, events ->
-        send(Frame.Text(fixture("synced.json") { payload -> payload.addProperty("protocolVersion", 1) }))
+        send(Frame.Text(fixture("synced.json") { payload -> payload["protocolVersion"] = JsonPrimitive(1) }))
 
         assertProtocolMismatch(events.first())
         assertNull(incoming.receiveCatching().getOrNull(), "server must close the connection")
@@ -187,7 +189,7 @@ private fun command(
 
 private fun number(
     value: String,
-) = NumberWrapper(LazilyParsedNumber(value))
+) = NumberWrapper(BigDecimal(value))
 
 private fun exchange(
     block: suspend DefaultClientWebSocketSession.(server: KtorServer, events: MutableSharedFlow<Message>) -> Unit,
@@ -195,7 +197,7 @@ private fun exchange(
     val port = ServerSocket(0).use { it.localPort }
     val events = MutableSharedFlow<Message>(replay = 1)
     val calls = MutableSharedFlow<RemoteCall>()
-    val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls, PacketGson())
+    val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls)
     val client = HttpClient(CIO) { install(WebSockets) }
 
     server.start()
@@ -216,11 +218,11 @@ private fun exchange(
 
 // call ids are random, so they aren't part of the contract
 private suspend fun DefaultClientWebSocketSession.receiveTree(): JsonElement =
-    JsonParser.parseString((incoming.receive() as Frame.Text).readText()).asJsonObject.apply { remove("id") }
+    JsonObject(Json.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject - "id")
 
 private fun fixtureTree(
     name: String,
-): JsonElement = JsonParser.parseString(fixture(name)).asJsonObject.apply { remove("id") }
+): JsonElement = JsonObject(Json.parseToJsonElement(fixture(name)).jsonObject - "id")
 
 private fun assertProtocolMismatch(
     event: Message,
@@ -231,8 +233,13 @@ private fun assertProtocolMismatch(
 
 private fun fixture(
     name: String,
-    edit: (payload: JsonObject) -> Unit,
-): String = JsonParser.parseString(fixture(name)).asJsonObject.apply { edit(getAsJsonObject("payload")) }.toString()
+    edit: (payload: MutableMap<String, JsonElement>) -> Unit,
+): String {
+    val packet = Json.parseToJsonElement(fixture(name)).jsonObject
+    val payload = packet.getValue("payload").jsonObject.toMutableMap().apply(edit)
+
+    return JsonObject(packet + ("payload" to JsonObject(payload))).toString()
+}
 
 private fun fixture(
     name: String,

@@ -18,10 +18,10 @@
 
 package io.github.xlopec.tea.time.travel.plugin.model
 
-import com.google.gson.JsonElement
 import io.github.xlopec.tea.time.travel.plugin.feature.settings.ServerAddress
 import io.github.xlopec.tea.time.travel.protocol.ClientMessage
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import kotlinx.serialization.json.JsonElement
 
 interface Server {
 

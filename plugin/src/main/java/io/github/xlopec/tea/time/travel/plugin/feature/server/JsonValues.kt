@@ -16,11 +16,6 @@
 
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonElement
-import com.google.gson.JsonNull
-import com.google.gson.JsonObject
-import com.google.gson.JsonPrimitive
 import io.github.xlopec.tea.time.travel.plugin.model.BooleanWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CharWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
@@ -31,72 +26,68 @@ import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
+import java.math.BigDecimal
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 // objects without a type label are maps, e.g. Map<String, Int>
 private val MapType = Type.of("Map")
 
+private const val TypeKey = "@type"
+
 internal fun Value.toJsonElement(): JsonElement =
     when (this) {
-        is Null -> JsonNull.INSTANCE
+        is Null -> JsonNull
         is CollectionWrapper -> toJsonArray()
         is Ref -> toJsonElement()
         is NumberWrapper -> JsonPrimitive(value)
-        is CharWrapper -> JsonPrimitive(value)
+        is CharWrapper -> JsonPrimitive(value.toString())
         is StringWrapper -> JsonPrimitive(value)
         is BooleanWrapper -> JsonPrimitive(value)
     }
 
 internal fun JsonElement.toValue(): Value =
-    when {
-        isJsonPrimitive -> asJsonPrimitive.toValue()
-        isJsonArray -> asJsonArray.toCollectionWrapper()
-        isJsonObject -> asJsonObject.toRef()
-        isJsonNull -> Null
-        else -> error("Don't know how to deserialize $this")
+    when (this) {
+        // JsonNull is a primitive too
+        JsonNull -> Null
+        is JsonPrimitive -> toValue()
+        is JsonArray -> toCollectionWrapper()
+        is JsonObject -> toRef()
     }
 
-internal fun Ref.toJsonElement(): JsonElement = JsonObject().apply {
+internal fun Ref.toJsonElement(): JsonElement = buildJsonObject {
     if (type != MapType) {
-        addProperty("@type", type.name)
+        put(TypeKey, JsonPrimitive(type.name))
     }
 
     for (property in properties) {
-        add(property.name, property.v.toJsonElement())
+        put(property.name, property.v.toJsonElement())
     }
 }
 
-internal fun CollectionWrapper.toJsonArray(): JsonArray = items.toJsonArray(Value::toJsonElement)
-
-internal inline fun <T> Collection<T>.toJsonArray(
-    mapper: (T) -> JsonElement
-): JsonArray =
-    fold(JsonArray(size)) { acc, v ->
-        acc.add(mapper(v))
-        acc
-    }
+internal fun CollectionWrapper.toJsonArray(): JsonArray = JsonArray(items.map(Value::toJsonElement))
 
 internal fun JsonObject.toRef(): Ref {
-
-    val entrySet = entrySet().filter { e -> e.key != "@type" }
+    val entries = entries.filter { (key, _) -> key != TypeKey }
     // should be sorted to produce idempotent values
-    val props = entrySet.sortedBy { it.key }.mapTo(LinkedHashSet(entrySet.size)) { entry ->
-        Property(
-            entry.key,
-            entry.value.toValue()
-        )
+    val properties = entries.sortedBy { (key, _) -> key }.mapTo(LinkedHashSet(entries.size)) { (key, value) ->
+        Property(key, value.toValue())
     }
 
-    return Ref(this["@type"]?.asString?.let(Type::of) ?: MapType, props)
+    return Ref(this[TypeKey]?.jsonPrimitive?.content?.let(Type::of) ?: MapType, properties)
 }
 
+// a number keeps its exact json representation
 internal fun JsonPrimitive.toValue(): Value = when {
-    isBoolean -> BooleanWrapper.of(asBoolean)
-    isString -> StringWrapper(asString)
-    isNumber -> toNumberValue()
-    else -> error("Don't know how to wrap $this")
+    isString -> StringWrapper(content)
+    else -> booleanOrNull?.let(BooleanWrapper::of) ?: NumberWrapper(BigDecimal(content))
 }
-
-internal fun JsonPrimitive.toNumberValue(): NumberWrapper = NumberWrapper(asNumber)
 
 internal fun Iterable<JsonElement>.toCollectionWrapper(): CollectionWrapper =
-    CollectionWrapper(map { it.toValue() })
+    CollectionWrapper(map { element -> element.toValue() })

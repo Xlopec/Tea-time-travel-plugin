@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposePanel
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowExceptionHandler
-import com.google.gson.GsonBuilder
 import com.intellij.diagnostic.AttachmentFactory
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
@@ -56,15 +55,16 @@ import io.github.xlopec.tea.time.travel.plugin.feature.info.InfoView
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.ImportSession
+import io.github.xlopec.tea.time.travel.plugin.feature.storage.toJsonObject
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.Platform
+import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.componentIds
 import io.github.xlopec.tea.time.travel.plugin.model.componentOrThrow
 import io.github.xlopec.tea.time.travel.plugin.model.hasAttachedComponents
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import io.github.xlopec.tea.time.travel.plugin.ui.theme.PluginTheme
-import io.github.xlopec.tea.time.travel.plugin.util.toJson
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -79,6 +79,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.SimpleTabContent
 import org.jetbrains.jewel.ui.component.TabData
@@ -298,5 +302,13 @@ private suspend fun createCrashLogFile(
     timestamp: LocalDateTime = LocalDateTime.now(),
 ) = withContext(Dispatchers.IO) {
     File.createTempFile("tea-time-travel-crash-${DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(timestamp)}", ".json")
-        .also { GsonBuilder().create().toJson(state, it) }
+        .also { file -> file.writeText(state.toCrashReport().toString()) }
+}
+
+// the components' sessions and the settings they ran with
+private fun State.toCrashReport(): JsonObject = buildJsonObject {
+    put("settings", debugger.settings.toString())
+    put("server", server?.address?.toString())
+    put("selectedComponent", debugger.selectedComponent?.value)
+    put("components", JsonArray(debugger.components.values.map(DebuggableComponent::toJsonObject)))
 }

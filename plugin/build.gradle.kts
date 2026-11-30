@@ -151,7 +151,7 @@ dependencies {
 
     implementation(libs.tea.core)
     implementation(libs.tea.time.travel.protocol)
-    implementation(libs.gson)
+    compileOnly(libs.serialization.json)
     implementation(libs.arrow.core)
     implementation(libs.collections.immutable)
     implementation(libs.bundles.ktor.server)
@@ -163,6 +163,8 @@ dependencies {
     // the compose compiler plugin applies to every compilation and refuses to run without the runtime
     "e2eAppCompileOnly"(libs.compose.runtime)
 
+    // the IDE provides it at runtime
+    testCompileOnly(libs.serialization.json)
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.coroutines.test)
@@ -177,6 +179,12 @@ configurations.named { it in setOf("compileClasspath", "runtimeClasspath", "test
     exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core-jvm")
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
     exclude(group = "org.slf4j", module = "slf4j-api")
+}
+
+// the IDE embeds kotlinx.serialization in its core, the plugin compiles against it but uses the IDE's copy
+configurations.named { it in setOf("runtimeClasspath", "testRuntimeClasspath") }.configureEach {
+    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core")
+    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core-jvm")
 }
 
 // other coroutines modules, e.g. kotlinx-coroutines-test, must be binary compatible with the IDE's coroutines

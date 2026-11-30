@@ -1,7 +1,5 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.storage
 
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonObject
 import io.github.xlopec.tea.time.travel.plugin.data.TestAppStateValue
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId2
@@ -19,6 +17,8 @@ import io.github.xlopec.tea.time.travel.plugin.model.toFiltered
 import io.github.xlopec.tea.time.travel.plugin.model.updateFilter
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -29,8 +29,6 @@ class ExportImportSerializationTest {
 
     @Test
     fun `when serialize and deserialize a debug session, it's restored properly`() {
-        val gson = GsonBuilder().serializeNulls().create()
-
         val snapshotWithoutMessage = OriginalSnapshot(
             meta = SnapshotMeta(
                 id = TestSnapshotId1,
@@ -60,7 +58,7 @@ class ExportImportSerializationTest {
         )
 
         val expectedJsonObject = state.toJsonObject()
-        val actualJsonObject = gson.fromJson(gson.toJson(expectedJsonObject), JsonObject::class.java)
+        val actualJsonObject = Json.parseToJsonElement(expectedJsonObject.toString()).jsonObject
         // the following assert should always hold: `deserialize(serialize(t)) == t`
         assertEquals(expectedJsonObject, actualJsonObject)
 

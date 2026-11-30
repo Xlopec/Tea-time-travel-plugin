@@ -1,7 +1,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.server
 
 import arrow.core.Either
-import com.google.gson.JsonElement
 import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.effects
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.OperationException
@@ -24,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 
 interface ServerCommandResolver {
     context(_: Sink<Message>, _: CoroutineScope)

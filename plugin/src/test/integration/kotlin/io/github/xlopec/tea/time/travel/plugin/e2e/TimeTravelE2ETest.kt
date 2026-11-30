@@ -1,6 +1,5 @@
 package io.github.xlopec.tea.time.travel.plugin.e2e
 
-import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.core.Initializer
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestNotificationResolver
 import io.github.xlopec.tea.time.travel.plugin.environment.SimpleTestStorageResolver
@@ -32,6 +31,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
+import java.math.BigDecimal
 import java.net.ServerSocket
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
@@ -254,4 +254,4 @@ private fun add(
 
 private fun number(
     value: Int,
-) = NumberWrapper(LazilyParsedNumber(value.toString()))
+) = NumberWrapper(BigDecimal(value.toString()))
