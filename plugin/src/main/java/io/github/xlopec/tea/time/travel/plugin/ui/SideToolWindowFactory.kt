@@ -3,6 +3,7 @@
 
 package io.github.xlopec.tea.time.travel.plugin.ui
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -37,7 +38,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import org.jetbrains.jewel.foundation.enableNewSwingCompositing
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
@@ -51,11 +51,9 @@ class SideToolWindowFactory : ToolWindowFactory, DumbAware {
         val environment = Environment(project.properties, project, events)
         val component = PluginComponent(environment, AppInitializer(project.properties))
 
-        enableNewSwingCompositing()
-
         with(PluginLogger) {
             with(project) {
-                toolWindow.contentManager.addContent(ToolWindowContent(component))
+                toolWindow.contentManager.addContent(ToolWindowContent(component, toolWindow.disposable))
             }
         }
         environment.installResourcesDisposer(project, component)
@@ -99,7 +97,9 @@ private val Project.settingsMessages: Flow<UpdateDebugSettings>
         awaitClose { connection.disconnect() }
     }
 
-context (Logger, Project) private fun ToolWindowContent(
+context(_: Logger, _: Project)
+private fun ToolWindowContent(
     component: Component<Message, State, Command>,
+    parentDisposable: Disposable,
 ): Content = ContentFactory.getInstance()
-    .createContent(PluginSwingAdapter(component.toStatesComponent()), null, false)
+    .createContent(PluginSwingAdapter(component.toStatesComponent(), parentDisposable), null, false)

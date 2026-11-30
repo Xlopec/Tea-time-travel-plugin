@@ -5,11 +5,13 @@ rootProject.name = "Tea-time-travel-plugin"
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 
 plugins {
-    id("org.jetbrains.intellij.platform.settings") version "2.1.0"
+    id("org.jetbrains.intellij.platform.settings") version "2.19.0"
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
 include(":plugin")
@@ -20,10 +22,8 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         google()
-        maven("https://packages.jetbrains.team/maven/p/kpm/public/")
 
         intellijPlatform {
-            // use the recommended repository list
             defaultRepositories()
         }
     }

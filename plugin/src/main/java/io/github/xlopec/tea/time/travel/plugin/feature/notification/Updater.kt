@@ -27,6 +27,7 @@ import io.github.xlopec.tea.time.travel.plugin.integration.InternalException
 import io.github.xlopec.tea.time.travel.plugin.integration.NotificationMessage
 import io.github.xlopec.tea.time.travel.plugin.integration.PluginException
 import io.github.xlopec.tea.time.travel.plugin.integration.onUnhandledMessage
+import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Server
 import io.github.xlopec.tea.time.travel.plugin.model.State
@@ -34,7 +35,10 @@ import io.github.xlopec.tea.time.travel.plugin.model.appendSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.attachComponent
 import io.github.xlopec.tea.time.travel.plugin.model.componentIds
 import io.github.xlopec.tea.time.travel.plugin.model.debugger
+import io.github.xlopec.tea.time.travel.plugin.model.restartFrom
+import io.github.xlopec.tea.time.travel.plugin.model.syncComponent
 import io.github.xlopec.tea.time.travel.plugin.model.updateComponent
+import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.util.Locale
 
 internal fun State.updateForNotificationMessage(
@@ -44,9 +48,12 @@ internal fun State.updateForNotificationMessage(
         is ServerStarted -> onStarted(message.server)
         is ServerStopped -> onStopped()
         is AppendSnapshot -> onAppendSnapshot(message)
-        // fixme this might not work
-        is StateDeployed -> onStateDeployed(message)
         is ComponentAttached -> onComponentAttached(message)
+        is CursorMoved -> updateComponent(message.componentId) { component -> component.copy(previewing = message.snapshotId) }
+        is Resumed -> updateComponent(message.componentId) { component -> component.copy(previewing = null) }
+        is Restarted -> updateComponent(message.componentId) { component -> component.restartFrom(message.snapshotId) }
+        is ComponentSynced -> debugger(debugger.syncComponent(message.componentId, message.snapshots, message.previewing)).noCommand()
+        is SnapshotNotFound -> command(DoWarnSnapshotNotFound(message.componentId))
         is ComponentImportResult -> onComponentImportResult(message)
         is ComponentExportResult -> onComponentExportResult(message)
         is OperationException -> onOperationException(message)
@@ -137,13 +144,13 @@ private fun State.onComponentAttached(
         )
     ) command DoNotifyComponentAttached(id = message.id, isComponentReattached = message.id in debugger.componentIds)
 
-private fun State.onStateDeployed(
-    message: StateDeployed,
+private inline fun State.updateComponent(
+    id: ComponentId,
+    update: (DebuggableComponent) -> DebuggableComponent,
 ): Update<State, Command> {
-    val component = debugger.components[message.id] ?: return noCommand()
-    val updated = component.copy(state = message.state)
+    val component = debugger.components[id] ?: return noCommand()
 
-    return debugger(debugger.updateComponent(updated.id, updated)).noCommand()
+    return debugger(debugger.updateComponent(id, update(component))).noCommand()
 }
 
 private fun State.onOperationException(

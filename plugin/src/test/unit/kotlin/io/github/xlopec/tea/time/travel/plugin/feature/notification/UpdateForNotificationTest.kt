@@ -24,6 +24,7 @@ import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
@@ -35,13 +36,16 @@ import io.github.xlopec.tea.time.travel.plugin.model.Debugger
 import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.toPInt
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.io.FileNotFoundException
+import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -172,46 +176,87 @@ internal class UpdateForNotificationTest {
     }
 
     @Test
-    fun `when apply state then it gets applied`() {
-        val otherStates = ComponentDebugStates('a'..'z') { strId ->
-            val id = ComponentId(strId)
+    fun `when component previews a snapshot then plugin remembers which one`() {
+        val component = ThreeSnapshotsComponent()
 
-            if (id.value == "a") {
-                ComponentDebugState(id)
-            } else {
-                NonEmptyComponentDebugState(id, SnapshotMeta(RandomSnapshotId(), TestTimestamp1))
-            }
-        }
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(CursorMoved(component.id, Meta1.id))
 
-        val componentId = ComponentId("a")
-        val newState = StringWrapper("d")
-
-        val (nextState, commands) = StartedFromPairs(
-            settings = ValidTestSettings,
-            activeComponent = componentId,
-            states = otherStates
-        ).updateForNotificationMessage(StateDeployed(componentId, newState))
-
-        val expectedDebugState = DebuggableComponent(componentId, newState)
-
-        assertEquals(
-            StartedFromPairs(
-                settings = ValidTestSettings,
-                activeComponent = componentId,
-                states = otherStates.takeLast(otherStates.size - 1) + (componentId to expectedDebugState)
-            ),
-            nextState
-        )
+        assertEquals(StartedFromPairs(ValidTestSettings, component.id to component.copy(previewing = Meta1.id)), nextState)
         assertTrue(commands.isEmpty())
     }
 
     @Test
-    fun `when apply state and component does not exist then it does not get applied`() {
-        val state = StartedFromPairs(settings = ValidTestSettings, states = ComponentDebugStates())
+    fun `when component resumes then plugin forgets the preview`() {
+        val component = ThreeSnapshotsComponent().copy(previewing = Meta1.id)
 
-        val (nextState, commands) = state.updateForNotificationMessage(StateDeployed(ComponentId("a"), StringWrapper("d")))
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(Resumed(component.id, Meta3.id))
+
+        assertEquals(StartedFromPairs(ValidTestSettings, component.id to component.copy(previewing = null)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when component doesn't have a requested snapshot then plugin warns about it`() {
+        val component = ThreeSnapshotsComponent()
+        val state = StartedFromPairs(ValidTestSettings, component.id to component)
+
+        val (nextState, commands) = state.updateForNotificationMessage(SnapshotNotFound(component.id, Meta1.id))
 
         assertSame(state, nextState)
+        assertEquals(setOf(DoWarnSnapshotNotFound(component.id)), commands)
+    }
+
+    @Test
+    fun `when component syncs its history then plugin replaces what it knew about the component`() {
+        val component = ThreeSnapshotsComponent()
+        val synced = listOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2"))
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(ComponentSynced(component.id, synced, previewing = Meta1.id))
+
+        val expected = DebuggableComponent(
+            id = component.id,
+            state = StringWrapper("2"),
+            snapshots = synced.toPersistentList(),
+            filteredSnapshots = synced.map { snapshot -> FilteredSnapshot(snapshot.meta, null, snapshot.state, null) }.toPersistentList(),
+            previewing = Meta1.id,
+        )
+        assertEquals(StartedFromPairs(ValidTestSettings, listOf(component.id to expected)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when unknown component syncs its history then plugin adds the component`() {
+        val synced = listOf(StateSnapshot(Meta1, "1"))
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings)
+            .updateForNotificationMessage(ComponentSynced(TestComponentId1, synced, previewing = null))
+
+        val expected = DebuggableComponent(
+            id = TestComponentId1,
+            state = StringWrapper("1"),
+            snapshots = synced.toPersistentList(),
+            filteredSnapshots = synced.map { snapshot -> FilteredSnapshot(snapshot.meta, null, snapshot.state, null) }.toPersistentList(),
+        )
+        assertEquals(StartedFromPairs(ValidTestSettings, listOf(TestComponentId1 to expected)), nextState)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `when component restarts from a snapshot then plugin drops the snapshots after it`() {
+        val component = ThreeSnapshotsComponent().copy(previewing = Meta1.id)
+
+        val (nextState, commands) = StartedFromPairs(ValidTestSettings, component.id to component)
+            .updateForNotificationMessage(Restarted(component.id, Meta2.id))
+
+        val expected = DebuggableComponent(
+            id = component.id,
+            state = StringWrapper("2"),
+            snapshots = persistentListOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2")),
+        )
+        assertEquals(StartedFromPairs(ValidTestSettings, component.id to expected), nextState)
         assertTrue(commands.isEmpty())
     }
 
@@ -540,3 +585,18 @@ internal class UpdateForNotificationTest {
         assertEquals(setOf(DoWarnUnacceptableMessage(message, initialState)), commands)
     }
 }
+
+private val Meta1 = SnapshotMeta(SnapshotId(Uuid.parse("00000000-0000-0000-0000-000000000001")), TestTimestamp1)
+private val Meta2 = SnapshotMeta(SnapshotId(Uuid.parse("00000000-0000-0000-0000-000000000002")), TestTimestamp1)
+private val Meta3 = SnapshotMeta(SnapshotId(Uuid.parse("00000000-0000-0000-0000-000000000003")), TestTimestamp1)
+
+private fun StateSnapshot(
+    meta: SnapshotMeta,
+    state: String,
+) = OriginalSnapshot(meta, null, StringWrapper(state), CollectionWrapper())
+
+private fun ThreeSnapshotsComponent() = DebuggableComponent(
+    id = TestComponentId1,
+    state = StringWrapper("3"),
+    snapshots = persistentListOf(StateSnapshot(Meta1, "1"), StateSnapshot(Meta2, "2"), StateSnapshot(Meta3, "3")),
+)

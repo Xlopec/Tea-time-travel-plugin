@@ -1,10 +1,13 @@
 package io.github.xlopec.tea.time.travel.plugin.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import io.github.xlopec.tea.time.travel.plugin.data.InvalidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
@@ -61,4 +64,36 @@ class SettingsFieldsTests {
         onNodeWithTag(HostFieldTag).assertTextEquals(settings.host.input).assertIsNotEnabled()
         onNodeWithTag(PortFieldTag).assertTextEquals(settings.port.input).assertIsNotEnabled()
     }
+
+    @Test
+    fun `when user hovers a settings field of a running server then a tooltip tells how to change it`() = rule {
+        setTestContent {
+            SettingsFields(
+                state = State(debugger = Debugger(settings = ValidTestSettings), server = StartedTestServerStub),
+                handler = {},
+            )
+        }
+
+        onNodeWithTag(HostFieldTag).performMouseInput { moveTo(center) }
+
+        waitUntil(TooltipTimeoutMillis) { onAllNodesWithText(StoppedServerHint).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `when user hovers a settings field of a stopped server then there's no tooltip`() = rule {
+        setTestContent {
+            SettingsFields(
+                state = State(ValidTestSettings),
+                handler = {},
+            )
+        }
+
+        onNodeWithTag(HostFieldTag).performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(TooltipTimeoutMillis)
+
+        onAllNodesWithText(StoppedServerHint).assertCountEquals(0)
+    }
 }
+
+private const val StoppedServerHint = "Stop the server to change the host and port"
+private const val TooltipTimeoutMillis = 5_000L

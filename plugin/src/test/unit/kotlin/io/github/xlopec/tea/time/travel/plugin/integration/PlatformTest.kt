@@ -1,42 +1,26 @@
 package io.github.xlopec.tea.time.travel.plugin.integration
 
-import com.intellij.mock.MockApplication
-import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.project.IndexNotReadyException
-import io.github.xlopec.tea.time.travel.plugin.model.Type
-import io.github.xlopec.tea.time.travel.plugin.util.LoggerStub
-import io.github.xlopec.tea.time.travel.plugin.util.ProjectStub
-import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import kotlin.test.assertIs
-import kotlin.test.assertNull
+import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.keymap.KeymapManager
+import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
-class PlatformTest {
+class PlatformTest : BasePlatformTestCase() {
 
-    private companion object {
-        val NoOpDisposable = Disposable {}
+    fun `test action tooltip shows the action text and its shortcut in the active keymap`() {
+        assertEquals(
+            ActionTooltip("Start Time Travel Server", KeymapUtil.getShortcutText(activeShortcut("TeaTimeTravel.StartServer"))),
+            platform().actionTooltip("TeaTimeTravel.StartServer"),
+        )
     }
 
-    @Test
-    fun `test psiClassFor returns null and logs exception when exception occurs internally`() = runTest {
-        val project = object : ProjectStub() {
-            override fun <T> getService(p0: Class<T>): T = throw IndexNotReadyException.create()
-        }
-        val logger = object : LoggerStub() {
-            var th: Throwable? = null
-
-            override fun warn(p0: String?, p1: Throwable?) {
-                require(th == null) { "Test shouldn't produce more then 1 exception, was $p1, recorded $th" }
-                th = p1
-            }
-        }
-
-        ApplicationManager.setApplication(MockApplication(NoOpDisposable), NoOpDisposable)
-        val platform = Platform(project, logger)
-        val psiClass = platform.psiClassFor(Type.of("java.util.StringJoiner"))
-
-        assertNull(psiClass)
-        assertIs<IndexNotReadyException>(logger.th)
+    fun `test action tooltip of an action without a shortcut shows only the action text`() {
+        assertEquals(ActionTooltip("Import Time Travel Session", null), platform().actionTooltip("TeaTimeTravel.ImportSession"))
     }
+
+    private fun activeShortcut(
+        actionId: String,
+    ) = KeymapManager.getInstance().activeKeymap.getShortcuts(actionId).first()
+
+    private fun platform() = Platform(project, Logger.getInstance(PlatformTest::class.java))
 }

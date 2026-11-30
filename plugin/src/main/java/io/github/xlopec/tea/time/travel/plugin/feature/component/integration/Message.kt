@@ -41,14 +41,9 @@ value class RemoveAllSnapshots(
     val componentId: ComponentId
 ) : ComponentMessage
 
-data class ApplyMessage(
+internal data class ReplaySnapshotMessage(
     val componentId: ComponentId,
-    val snapshotId: SnapshotId
-) : ComponentMessage
-
-data class ApplyState(
-    val componentId: ComponentId,
-    val snapshotId: SnapshotId
+    val snapshotId: SnapshotId,
 ) : ComponentMessage
 
 @JvmInline
@@ -60,3 +55,24 @@ value class RemoveComponent(
 value class SelectComponent(
     val id: ComponentId
 ) : ComponentMessage
+
+// time travel requests to a debugged component
+internal sealed interface TimeTravelMessage : ComponentMessage
+
+// asks the component to show the snapshot while its live timeline goes on
+internal data class PreviewSnapshot(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+) : TimeTravelMessage
+
+// asks the component to show its live timeline again
+internal data class ResumeLive(
+    val componentId: ComponentId,
+) : TimeTravelMessage
+
+// asks the component to continue from the snapshot, optionally running its commands again
+internal data class RestartFromSnapshot(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+    val rerunCommands: Boolean,
+) : TimeTravelMessage

@@ -6,7 +6,9 @@ import io.github.xlopec.tea.time.travel.plugin.integration.NotificationMessage
 import io.github.xlopec.tea.time.travel.plugin.integration.PluginException
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
+import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.Server
+import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
@@ -34,10 +36,35 @@ data class AppendSnapshot(
     val commands: CollectionWrapper,
 ) : NotificationMessage
 
-// todo we should either implement ack protocol or remove this message
-data class StateDeployed(
-    val id: ComponentId,
-    val state: Value
+// the component previews the snapshot, its live timeline goes on
+internal data class CursorMoved(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+) : NotificationMessage
+
+// the component shows its live timeline again, snapshotId is its latest snapshot
+internal data class Resumed(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+) : NotificationMessage
+
+// the component continues from the snapshot, the ones after it are dropped
+internal data class Restarted(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+) : NotificationMessage
+
+// a component doesn't have the snapshot a request named anymore
+internal data class SnapshotNotFound(
+    val componentId: ComponentId,
+    val snapshotId: SnapshotId,
+) : NotificationMessage
+
+// a component connected again and told its whole history
+internal data class ComponentSynced(
+    val componentId: ComponentId,
+    val snapshots: List<OriginalSnapshot>,
+    val previewing: SnapshotId?,
 ) : NotificationMessage
 
 data class ComponentAttached(

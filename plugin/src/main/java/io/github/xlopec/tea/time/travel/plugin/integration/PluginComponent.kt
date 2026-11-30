@@ -32,7 +32,9 @@ import io.github.xlopec.tea.core.with
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.util.PluginId
 import io.github.xlopec.tea.time.travel.plugin.util.settings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.launch
 
 internal val PluginLogger = Logger.getInstance(PluginId)
 
@@ -42,7 +44,9 @@ fun PluginComponent(
 ): Component<Message, State, Command> =
     Component(
         initializer = initializer,
-        resolver = { snapshot, ctx -> with(environment) { resolve(snapshot, ctx) } },
+        resolver = { snapshots ->
+            contextOf<CoroutineScope>().launch { snapshots.collect { snapshot -> with(environment) { resolve(snapshot) } } }
+        },
         updater = { m, s -> with(environment) { update(m, s) } },
         scope = environment
     ).with(LoggerInterceptor(PluginLogger))

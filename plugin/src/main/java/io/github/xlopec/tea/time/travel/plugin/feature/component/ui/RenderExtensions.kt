@@ -30,15 +30,10 @@ import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.primitiveTypeName
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.MutableTreeNode
 
-val DATE_TIME_FORMATTER: DateTimeFormatter by lazy {
-    DateTimeFormatter.ofLocalizedDateTime(
-        FormatStyle.MEDIUM
-    )
-}
+private val SnapshotTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
 fun toReadableStringLong(
     value: Value
@@ -101,6 +96,15 @@ internal fun CharWrapper.toReadableString(): String = "$value:$primitiveTypeName
 
 internal fun BooleanWrapper.toReadableString(): String = "$value:$primitiveTypeName"
 
-fun toReadableString(
+// the message tells snapshots apart at a glance, a snapshot without one holds the component's initial state
+internal fun toReadableString(
     snapshot: FilteredSnapshot
-) = "${snapshot.meta.timestamp.format(DATE_TIME_FORMATTER)}: ${snapshot.meta.id.value}"
+): String {
+    val message = when (val message = snapshot.message) {
+        null -> "Initial state"
+        is Ref -> message.type.name.substringAfterLast('.')
+        else -> toReadableStringShort(message)
+    }
+
+    return "${snapshot.meta.timestamp.format(SnapshotTimeFormatter)} $message"
+}

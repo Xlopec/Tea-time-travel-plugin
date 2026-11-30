@@ -22,23 +22,14 @@
  * SOFTWARE.
  */
 
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
-import java.net.URI
 import java.nio.file.Paths
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.SourceSetContainer
-import org.gradle.kotlin.dsl.get
 
 const val CommitHashLength = 6
-const val SonatypeProfileId = "1c78bd5d6fbb0c"
-val NexusUrl = URI("https://s01.oss.sonatype.org/service/local/")
-val SnapshotNexusUrl = URI("https://s01.oss.sonatype.org/content/repositories/snapshots/")
 
-private const val RefBranch = "refs/heads/"
 private const val RefTag = "refs/tags/"
 
 val isCiEnv: Boolean
@@ -52,16 +43,6 @@ val pluginReleaseChannels: Collection<String>
         is Stable -> listOf()
     }
 
-val branch: String?
-    get() = getenvSafe("GITHUB_REF")
-        ?.takeIf { it.startsWith(RefBranch) || it.startsWith(RefTag) }
-        ?.removePrefix(RefBranch)
-        ?.removePrefix(RefTag)
-        ?: localBranch
-
-val branchOrDefault: String
-    get() = branch ?: "master"
-
 val tag: String?
     get() = getenvSafe("GITHUB_REF")
         ?.takeIf { tag -> tag.startsWith(RefTag) }
@@ -73,24 +54,6 @@ val commitSha: String?
 val libraryVersion: Version
     get() = Version(tag, commitSha)
 
-val Project.ossrhUser: String?
-    get() = ciVariable("OSSRH_USER")
-
-val Project.ossrhPassword: String?
-    get() = ciVariable("OSSRH_PASSWORD")
-
-val Project.signingKey: String?
-    get() = ciVariable("SIGNING_KEY")
-
-val Project.signingPassword: String?
-    get() = ciVariable("SIGNING_PASSWORD")
-
-val Project.projectSourceSets: SourceSetContainer
-    get() = extensions["sourceSets"] as SourceSetContainer
-
-val Project.documentationDir: Provider<out Directory>
-    get() = layout.buildDirectory.map { it.dir("documentation") }
-
 val Project.libsDir: Provider<out Directory>
     get() = layout.buildDirectory.map { it.dir("libs") }
 
@@ -98,24 +61,7 @@ val Project.distributionsDir: Provider<out Directory>
     get() = layout.buildDirectory.map { it.dir("distributions") }
 
 val Project.artifactsDir: Provider<out Directory>
-    get() = rootMostProject.layout.buildDirectory.map { it.dir("artifacts").dir(name) }
-
-val Project.rootMostProject: Project
-    get() {
-        var root = this
-
-        while (root != root.rootProject) {
-            root = root.rootProject
-        }
-
-        return root
-    }
-
-val Project.projectHooksDir: File
-    get() = Paths.get(rootDir.path, "hooks").toFile()
-
-val Project.gitHooksDir: File
-    get() = Paths.get(rootDir.path, ".git", "hooks").toFile()
+    get() = rootProject.layout.buildDirectory.map { it.dir("artifacts").dir(name) }
 
 val Project.detektConfig: File
     get() = Paths.get(rootDir.path, "detekt", "detekt-config.yml").toFile()
@@ -126,31 +72,14 @@ val Project.detektBaseline: File
 val Project.metricsDir: Provider<out Directory>
     get() = layout.buildDirectory.map { it.dir("compose_metrics") }
 
-val Project.hasKotlinMultiplatformPlugin: Boolean
-    get() = plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")
-
-val Project.hasKotlinJvmPlugin: Boolean
-    get() = plugins.hasPlugin("org.jetbrains.kotlin.jvm")
-
-val localBranch: String?
-    get() = Runtime.getRuntime().exec("git rev-parse --abbrev-ref HEAD")
-        .also { it.waitFor() }
-        .takeIf { it.exitValue() == 0 }
-        ?.let { BufferedReader(InputStreamReader(it.inputStream)) }
-        ?.let { it.use { reader -> reader.readLine().trim() } }
-
 val Project.testReportsDir: Provider<out Directory>
-    get() = rootMostProject.layout.buildDirectory.map { it.dir("junit-reports").dir(project.name) }
+    get() = rootProject.layout.buildDirectory.map { it.dir("junit-reports").dir(project.name) }
 
 val Project.htmlTestReportsDir: Provider<out Directory>
     get() = testReportsDir.map { it.dir("html") }
 
 val Project.xmlTestReportsDir: Provider<out Directory>
     get() = testReportsDir.map { it.dir("xml") }
-
-fun Project.testReportsDir(
-    vararg subdirs: String,
-): Provider<out Directory> = testReportsDir.map { subdirs.fold(it) { acc, path -> acc.dir(path) } }
 
 fun Project.ciVariable(
     name: String,
@@ -164,4 +93,4 @@ fun getenvSafe(
 private fun Project.getPropertySafe(
     name: String,
 ): String? =
-    properties[name]?.toString().takeUnless(CharSequence?::isNullOrEmpty)
+    findProperty(name)?.toString().takeUnless(CharSequence?::isNullOrEmpty)

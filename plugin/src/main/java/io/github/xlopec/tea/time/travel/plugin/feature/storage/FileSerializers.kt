@@ -1,8 +1,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.storage
 
 import arrow.core.Either
-import com.google.gson.Gson
-import com.google.gson.JsonObject
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentExportFailure
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentExportResult
 import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentExportSuccess
@@ -12,40 +10,34 @@ import io.github.xlopec.tea.time.travel.plugin.feature.notification.ComponentImp
 import io.github.xlopec.tea.time.travel.plugin.integration.FileException
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.util.foldSuper
-import io.github.xlopec.tea.time.travel.plugin.util.toJson
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
-import java.io.BufferedReader
 import java.io.File
-import java.io.FileReader
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
-internal suspend fun Gson.export(
+internal suspend fun export(
     file: File,
     debugState: DebuggableComponent
 ): ComponentExportResult =
     withContext(IO) {
         Either.catch {
-            toJson(debugState.toJsonObject(), file)
+            file.writeText(debugState.toJsonObject().toString())
             ComponentExportSuccess(debugState.id, file)
         }.mapLeft {
             ComponentExportFailure(debugState.id, FileException("Couldn't export session to file $file", it, file))
         }.foldSuper()
     }
 
-internal suspend fun Gson.import(
+internal suspend fun import(
     file: File
 ): ComponentImportResult =
     withContext(IO) {
         Either.catch {
-            ComponentImportSuccess(
-                file,
-                BufferedReader(FileReader(file))
-                .use { br -> fromJson(br, JsonObject::class.java) }
-                .toComponentDebugState()
-            )
+            ComponentImportSuccess(file, Json.parseToJsonElement(file.readText()).jsonObject.toComponentDebugState())
         }.mapLeft {
             ComponentImportFailure(FileException("Couldn't import session from ${file.absolutePath}", it, file))
         }.foldSuper()

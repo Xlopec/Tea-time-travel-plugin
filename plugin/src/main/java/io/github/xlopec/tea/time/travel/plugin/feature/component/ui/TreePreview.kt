@@ -1,6 +1,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.component.ui
 
-import androidx.compose.desktop.ui.tooling.preview.Preview
+import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
@@ -37,7 +37,7 @@ private fun ValueTreePreviewExpandedShort() {
             Tree(
                 root = PreviewTreeRoot,
                 formatter = ::toReadableStringShort,
-                valuePopupContent = {}
+                valuePopupItems = { listOf() },
             )
         }
     }
@@ -53,7 +53,7 @@ private fun ValueTreePreviewExpandedLong() {
             Tree(
                 root = PreviewTreeRoot,
                 formatter = ::toReadableStringLong,
-                valuePopupContent = {}
+                valuePopupItems = { listOf() },
             )
         }
     }

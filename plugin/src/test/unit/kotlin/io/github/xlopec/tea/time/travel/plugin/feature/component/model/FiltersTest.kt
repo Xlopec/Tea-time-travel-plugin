@@ -19,7 +19,6 @@
 package io.github.xlopec.tea.time.travel.plugin.feature.component.model
 
 import arrow.core.Either
-import com.google.gson.internal.LazilyParsedNumber
 import io.github.xlopec.tea.time.travel.plugin.model.NumberWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Predicate
 import io.github.xlopec.tea.time.travel.plugin.model.Property
@@ -27,6 +26,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.RegexPredicate
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.applyTo
+import java.math.BigDecimal
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -106,7 +106,7 @@ internal class FiltersTest {
     @Test
     fun `test if number property contains custom Number implementation, given regex is 'number' only this property remains in the Ref`() {
 
-        val promitiveProperty = Property("primitive", NumberWrapper(LazilyParsedNumber(10.toString())))
+        val promitiveProperty = Property("primitive", NumberWrapper(BigDecimal(10.toString())))
 
         val ref = Ref(
             Type.of("com.example.Test"),

@@ -1,6 +1,7 @@
 package io.github.xlopec.tea.time.travel.plugin.ui
 
-import androidx.compose.desktop.ui.tooling.preview.Preview
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.areSettingsModifiable
 import io.github.xlopec.tea.time.travel.plugin.ui.control.ValidatedTextField
 import io.github.xlopec.tea.time.travel.plugin.ui.theme.PluginPreviewTheme
 import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.Tooltip
 import kotlin.math.roundToInt
 
 internal const val HostFieldTag = "host field"
@@ -53,29 +55,33 @@ internal fun SettingsFields(
                 text = "Port number:"
             )
 
-            ValidatedTextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(HostFieldTag),
-                validated = state.debugger.settings.host,
-                placeholder = HostFieldPlaceholder,
-                onValueChange = { s ->
-                    handler(UpdateServerSettings(host = s, port = state.debugger.settings.port.input))
-                },
-                enabled = state.areSettingsModifiable
-            )
+            SettingTooltip(isLocked = !state.areSettingsModifiable) {
+                ValidatedTextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(HostFieldTag),
+                    validated = state.debugger.settings.host,
+                    placeholder = HostFieldPlaceholder,
+                    onValueChange = { s ->
+                        handler(UpdateServerSettings(host = s, port = state.debugger.settings.port.input))
+                    },
+                    enabled = state.areSettingsModifiable
+                )
+            }
 
-            ValidatedTextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(PortFieldTag),
-                validated = state.debugger.settings.port,
-                placeholder = PortFieldPlaceholder,
-                onValueChange = { s ->
-                    handler(UpdateServerSettings(host = state.debugger.settings.host.input, port = s))
-                },
-                enabled = state.areSettingsModifiable
-            )
+            SettingTooltip(isLocked = !state.areSettingsModifiable) {
+                ValidatedTextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(PortFieldTag),
+                    validated = state.debugger.settings.port,
+                    placeholder = PortFieldPlaceholder,
+                    onValueChange = { s ->
+                        handler(UpdateServerSettings(host = state.debugger.settings.host.input, port = s))
+                    },
+                    enabled = state.areSettingsModifiable
+                )
+            }
         },
     ) { measurables, constraints ->
         // ask for a preferred size
@@ -140,3 +146,16 @@ private fun SettingsFieldsPreview() {
         )
     }
 }
+
+// the fields are locked while the server runs on them
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SettingTooltip(
+    isLocked: Boolean,
+    content: @Composable () -> Unit,
+) = Tooltip(
+    tooltip = { Text("Stop the server to change the host and port") },
+    modifier = Modifier.fillMaxWidth(),
+    enabled = isLocked,
+    content = content,
+)

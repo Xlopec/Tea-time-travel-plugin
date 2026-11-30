@@ -27,11 +27,15 @@ import io.github.xlopec.tea.time.travel.plugin.data.NonEmptyComponentDebugState
 import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
 import io.github.xlopec.tea.time.travel.plugin.data.StartedFromPairs
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
+import io.github.xlopec.tea.time.travel.plugin.data.TestComponentId1
+import io.github.xlopec.tea.time.travel.plugin.data.TestSnapshotId1
 import io.github.xlopec.tea.time.travel.plugin.data.TestTimestamp1
 import io.github.xlopec.tea.time.travel.plugin.data.ValidTestSettings
 import io.github.xlopec.tea.time.travel.plugin.data.times
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyMessage
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoReplayMessage
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoResume
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.DoStoreSettings
 import io.github.xlopec.tea.time.travel.plugin.model.CollectionWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
@@ -49,17 +53,17 @@ import io.github.xlopec.tea.time.travel.plugin.model.toInt
 import io.github.xlopec.tea.time.travel.plugin.model.toPInt
 import io.github.xlopec.tea.time.travel.plugin.util.map
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toPersistentList
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 internal class UpdateForComponentMessageTest {
@@ -164,7 +168,39 @@ internal class UpdateForComponentMessageTest {
     }
 
     @Test
-    fun `when apply message and plugin state is Started then a proper Value is found and correct command is returned`() {
+    fun `when preview a snapshot and plugin state is Started then preview command is returned`() {
+        val initialState = StartedFromPairs(ValidTestSettings, ComponentDebugState(TestComponentId1))
+
+        val (state, commands) = initialState.onUpdateForComponentMessage(PreviewSnapshot(TestComponentId1, TestSnapshotId1))
+
+        assertSame(initialState, state)
+        assertEquals(setOf(DoPreview(TestComponentId1, TestSnapshotId1, StartedTestServerStub)), commands)
+    }
+
+    @Test
+    fun `when resume and plugin state is Started then resume command is returned`() {
+        val initialState = StartedFromPairs(ValidTestSettings, ComponentDebugState(TestComponentId1))
+
+        val (state, commands) = initialState.onUpdateForComponentMessage(ResumeLive(TestComponentId1))
+
+        assertSame(initialState, state)
+        assertEquals(setOf(DoResume(TestComponentId1, StartedTestServerStub)), commands)
+    }
+
+    @Test
+    fun `when restart from a snapshot and plugin state is Started then restart command is returned`() {
+        val initialState = StartedFromPairs(ValidTestSettings, ComponentDebugState(TestComponentId1))
+
+        val (state, commands) = initialState.onUpdateForComponentMessage(
+            RestartFromSnapshot(TestComponentId1, TestSnapshotId1, rerunCommands = true),
+        )
+
+        assertSame(initialState, state)
+        assertEquals(setOf(DoRestart(TestComponentId1, TestSnapshotId1, rerunCommands = true, StartedTestServerStub)), commands)
+    }
+
+    @Test
+    fun `when replay a snapshot message and plugin state is Started then plugin asks to replay that snapshot message`() {
 
         val componentId = ComponentId("a")
         val snapshotId = RandomSnapshotId()
@@ -180,35 +216,11 @@ internal class UpdateForComponentMessageTest {
             )
         )
 
-        ApplyMessage(componentId, snapshotId)
-        val (state, commands) = initialState.onUpdateForComponentMessage(ApplyMessage(componentId, snapshotId))
+        ReplaySnapshotMessage(componentId, snapshotId)
+        val (state, commands) = initialState.onUpdateForComponentMessage(ReplaySnapshotMessage(componentId, snapshotId))
 
         assertSame(initialState, state)
-        assertEquals(setOf(DoApplyMessage(componentId, value, StartedTestServerStub)), commands)
-    }
-
-    @Test
-    fun `when apply state and plugin state is Started then a proper Value is found and correct command is returned`() {
-
-        val componentId = ComponentId("a")
-        val snapshotId = RandomSnapshotId()
-        val value = StringWrapper("some value")
-        val meta = SnapshotMeta(snapshotId, TestTimestamp1)
-
-        val initialState = StartedFromPairs(
-            ValidTestSettings,
-            ComponentDebugState(
-                componentId,
-                persistentListOf(OriginalSnapshot(meta, Null, value, CollectionWrapper(listOf()))),
-                persistentListOf(FilteredSnapshot(meta, value))
-            )
-        )
-
-        ApplyState(componentId, snapshotId)
-        val (state, commands) = initialState.onUpdateForComponentMessage(ApplyState(componentId, snapshotId))
-
-        assertSame(initialState, state)
-        assertEquals(setOf(DoApplyState(componentId, value, StartedTestServerStub)), commands)
+        assertEquals(setOf(DoReplayMessage(componentId, snapshotId, StartedTestServerStub)), commands)
     }
 
     @Test

@@ -22,47 +22,15 @@
  * SOFTWARE.
  */
 
-repositories {
-    mavenCentral()
-    maven("https://plugins.gradle.org/m2/")
-    google()
-    mavenLocal()
-
-    maven {
-        setUrl("https://maven.pkg.jetbrains.space/public/p/compose/dev/")
-    }
-}
-
 plugins {
     `kotlin-dsl`
-    `kotlin-dsl-precompiled-script-plugins`
 }
 
-afterEvaluate {
-    tasks.withType<Test>().configureEach {
-        val buildDir = File(File(File(rootProject.rootDir.parentFile, "build"), "junit-reports"), project.name)
-
-        description = "$description Also copies test reports to $buildDir"
-
-        reports {
-            html.outputLocation.set(File(buildDir, "html"))
-            junitXml.outputLocation.set(File(buildDir, "xml"))
-        }
-    }
+repositories {
+    mavenCentral()
 }
 
-//noinspection UseTomlInstead
 dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21")
-    implementation("org.jetbrains.intellij.platform:intellij-platform-gradle-plugin:2.1.0")
-    implementation("org.jetbrains.dokka:dokka-gradle-plugin:1.9.20")
-    implementation("org.jetbrains.kotlin:kotlin-serialization:2.0.21")
-    implementation("org.jetbrains.compose:compose-gradle-plugin:1.7.0")
-    implementation("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.0.21")
-    implementation("com.github.ben-manes:gradle-versions-plugin:0.51.0")
-    implementation("io.github.gradle-nexus:publish-plugin:2.0.0")
-    implementation("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:1.23.7")
-
     testImplementation("junit:junit:4.13.2")
     // used for tests under buildSrc directory
     testImplementation("io.kotlintest:kotlintest-runner-junit4:3.4.2")

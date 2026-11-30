@@ -19,8 +19,10 @@ package io.github.xlopec.tea.time.travel.plugin.feature.component.integration
 import io.github.xlopec.tea.core.Update
 import io.github.xlopec.tea.core.command
 import io.github.xlopec.tea.core.noCommand
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyMessage
-import io.github.xlopec.tea.time.travel.plugin.feature.server.DoApplyState
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoPreview
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoReplayMessage
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoRestart
+import io.github.xlopec.tea.time.travel.plugin.feature.server.DoResume
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.DoStoreSettings
 import io.github.xlopec.tea.time.travel.plugin.integration.Command
 import io.github.xlopec.tea.time.travel.plugin.integration.ComponentMessage
@@ -36,7 +38,6 @@ import io.github.xlopec.tea.time.travel.plugin.model.removeSnapshots
 import io.github.xlopec.tea.time.travel.plugin.model.selectComponent
 import io.github.xlopec.tea.time.travel.plugin.model.settings
 import io.github.xlopec.tea.time.travel.plugin.model.snapshot
-import io.github.xlopec.tea.time.travel.plugin.model.state
 import io.github.xlopec.tea.time.travel.plugin.model.updateFilter
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 
@@ -55,9 +56,9 @@ fun State.onUpdateForComponentMessage(
         message is RemoveAllSnapshots -> onRemoveSnapshots(message.componentId)
         message is RemoveComponent -> onRemoveComponent(message)
         message is SelectComponent -> onSelectComponent(message.id)
-        message is ApplyMessage && server is Server -> onApplyMessage(message, server)
-        message is ApplyState && server is Server -> onApplyState(message, server)
+        message is ReplaySnapshotMessage && server is Server -> onReplaySnapshotMessage(message, server)
         message is UpdateFilter -> onUpdateFilter(message)
+        message is TimeTravelMessage -> onTimeTravel(message)
         else -> onUnhandledMessage(message)
     }
 }
@@ -76,19 +77,26 @@ private fun State.onUpdateServerSettings(
 ): Update<State, DoStoreSettings> =
     debugger(debugger.settings(message.host, message.port)) command { DoStoreSettings(debugger.settings) }
 
-private fun State.onApplyState(
-    message: ApplyState,
-    server: Server,
-): Update<State, Command> =
-    command(DoApplyState(message.componentId, state(message), server))
+private fun State.onTimeTravel(
+    message: TimeTravelMessage,
+): Update<State, Command> {
+    val server = server as? Server ?: return onUnhandledMessage(message)
 
-private fun State.onApplyMessage(
-    message: ApplyMessage,
+    return command(when (message) {
+        is PreviewSnapshot -> DoPreview(message.componentId, message.snapshotId, server)
+        is ResumeLive -> DoResume(message.componentId, server)
+        is RestartFromSnapshot -> DoRestart(message.componentId, message.snapshotId, message.rerunCommands, server)
+    })
+}
+
+private fun State.onReplaySnapshotMessage(
+    message: ReplaySnapshotMessage,
     server: Server,
 ): Update<State, Command> {
-    val m = messageFor(message) ?: return noCommand()
+    // snapshots without a message have nothing to replay
+    if (messageFor(message) == null) return noCommand()
 
-    return command(DoApplyMessage(message.componentId, m, server))
+    return command(DoReplayMessage(message.componentId, message.snapshotId, server))
 }
 
 private fun State.onRemoveSnapshots(
@@ -115,10 +123,6 @@ private fun State.onUpdateFilter(
 ): Update<State, Nothing> =
     debugger(debugger.updateFilter(message.id, message.input, message.ignoreCase, message.option)).noCommand()
 
-private fun State.state(
-    message: ApplyState,
-) = state(message.componentId, message.snapshotId)
-
 private fun State.messageFor(
-    message: ApplyMessage,
+    message: ReplaySnapshotMessage,
 ) = snapshot(message.componentId, message.snapshotId).message

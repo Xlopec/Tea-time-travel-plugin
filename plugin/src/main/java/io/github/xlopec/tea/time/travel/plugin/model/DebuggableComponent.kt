@@ -12,6 +12,8 @@ import kotlinx.collections.immutable.persistentListOf
  * Invariants:
  * * `filteredSnapshots.size <= snapshots.size`
  * * `filteredSnapshots.ids in snapshots.ids`
+ *
+ * @property previewing the snapshot the component shows while previewing, null while it shows its live timeline
  */
 @Immutable
 data class DebuggableComponent(
@@ -19,7 +21,8 @@ data class DebuggableComponent(
     val state: Value,
     val filter: Filter = Filter.empty(),
     val snapshots: PersistentList<OriginalSnapshot> = persistentListOf(),
-    val filteredSnapshots: PersistentList<FilteredSnapshot> = persistentListOf()
+    val filteredSnapshots: PersistentList<FilteredSnapshot> = persistentListOf(),
+    val previewing: SnapshotId? = null,
 ) {
     /**
      * Creates a DebuggableComponent with reset state
@@ -92,6 +95,19 @@ fun DebuggableComponent.removeSnapshots(
         snapshots = snapshots.removeAll { s -> s.meta.id in ids },
         filteredSnapshots = filteredSnapshots.removeAll { s -> s.meta.id in ids }
     )
+
+// the component continues from the snapshot, the ones after it are gone and nothing is previewed anymore
+internal fun DebuggableComponent.restartFrom(
+    id: SnapshotId,
+): DebuggableComponent {
+    val index = snapshots.indexOfFirst { snapshot -> snapshot.meta.id == id }
+
+    if (index < 0) return this
+
+    val dropped = snapshots.drop(index + 1).mapTo(HashSet()) { snapshot -> snapshot.meta.id }
+
+    return removeSnapshots(dropped).copy(state = snapshots[index].state, previewing = null)
+}
 
 fun DebuggableComponent.removeSnapshots(): DebuggableComponent =
     copy(

@@ -16,14 +16,15 @@
 
 package io.github.xlopec.tea.time.travel.plugin.integration
 
-import io.github.xlopec.tea.core.ResolveCtx
+import io.github.xlopec.tea.core.Sink
 import io.github.xlopec.tea.core.Snapshot
 import io.github.xlopec.tea.time.travel.plugin.model.State
+import kotlinx.coroutines.CoroutineScope
 
-fun interface AppResolver<Env> {
+interface AppResolver<Env> {
 
+    context(_: Sink<Message>, _: CoroutineScope)
     fun Env.resolve(
         snapshot: Snapshot<Message, State, Command>,
-        ctx: ResolveCtx<Message>
     )
 }

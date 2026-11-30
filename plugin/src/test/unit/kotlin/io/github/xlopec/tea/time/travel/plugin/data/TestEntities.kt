@@ -26,15 +26,14 @@
 
 package io.github.xlopec.tea.time.travel.plugin.data
 
-import io.github.xlopec.tea.data.Url
-import io.github.xlopec.tea.data.UrlFor
+import java.net.URI
 import kotlin.uuid.Uuid
 
 data class User(
     val id: Id,
     val name: Name,
     val photos: List<Photo>,
-    val avatar: Url? = null
+    val avatar: URI? = null
 )
 
 @JvmInline
@@ -52,9 +51,9 @@ data class Name(
 
 @JvmInline
 value class Photo(
-    val url: Url
+    val url: URI
 )
 
-fun Photo(urlSpec: String) = Photo(UrlFor(urlSpec))
+fun Photo(urlSpec: String) = Photo(URI(urlSpec))
 
-fun Avatar(s: String) = UrlFor(s)
+fun Avatar(s: String) = URI(s)

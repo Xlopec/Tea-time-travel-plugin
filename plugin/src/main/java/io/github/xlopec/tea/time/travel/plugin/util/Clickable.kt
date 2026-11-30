@@ -1,12 +1,11 @@
 package io.github.xlopec.tea.time.travel.plugin.util
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MouseClickScope
 import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.composed
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -16,28 +15,18 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeConsumed
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpOffset
+import java.awt.event.MouseEvent
 import kotlinx.coroutines.coroutineScope
 
 @OptIn(ExperimentalFoundationApi::class)
+// event is the press as an AWT event, absent when the press doesn't come from AWT, e.g. in tests
 internal fun Modifier.clickable(
-    onClick: MouseClickScope.(downOffset: DpOffset, upOffset: DpOffset) -> Unit
+    onClick: (down: PointerEvent, event: MouseEvent?) -> Unit,
 ) = composed {
-    val density = LocalDensity.current
     val onClickState = rememberUpdatedState(onClick)
 
     pointerInput(Unit) {
-        detectTapWithContext { down, up ->
-            with(density) {
-                onClickState.value(
-                    MouseClickScope(down.buttons, down.keyboardModifiers),
-                    DpOffset(up.changes.last().position),
-                    DpOffset(down.changes.last().position)
-                )
-            }
-        }
+        detectTapWithContext { down, _ -> onClickState.value(down, down.awtEventOrNull) }
     }
 }
 
@@ -96,5 +85,3 @@ private suspend fun AwaitPointerEventScope.waitForFirstInboundUpOrCancellation()
         }
     }
 }
-
-context(Density) private fun DpOffset(offset: Offset): DpOffset = DpOffset(offset.x.toDp(), offset.y.toDp())

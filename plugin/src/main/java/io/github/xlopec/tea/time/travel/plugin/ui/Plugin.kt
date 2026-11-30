@@ -27,39 +27,44 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposePanel
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowExceptionHandler
-import com.google.gson.GsonBuilder
 import com.intellij.diagnostic.AttachmentFactory
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.RemoveComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.integration.SelectComponent
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.Component
+import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.LocalStateTreeFactory
 import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.MessageHandler
+import io.github.xlopec.tea.time.travel.plugin.feature.component.ui.StateTree
 import io.github.xlopec.tea.time.travel.plugin.feature.info.InfoView
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StartServer
 import io.github.xlopec.tea.time.travel.plugin.feature.server.StopServer
 import io.github.xlopec.tea.time.travel.plugin.feature.storage.ImportSession
+import io.github.xlopec.tea.time.travel.plugin.feature.storage.toJsonObject
 import io.github.xlopec.tea.time.travel.plugin.integration.Message
 import io.github.xlopec.tea.time.travel.plugin.integration.Platform
+import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.componentIds
 import io.github.xlopec.tea.time.travel.plugin.model.componentOrThrow
 import io.github.xlopec.tea.time.travel.plugin.model.hasAttachedComponents
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
 import io.github.xlopec.tea.time.travel.plugin.ui.theme.PluginTheme
-import io.github.xlopec.tea.time.travel.plugin.util.toJson
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -74,6 +79,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.SimpleTabContent
 import org.jetbrains.jewel.ui.component.TabData
@@ -84,21 +93,34 @@ import kotlin.time.Duration.Companion.seconds
 
 internal val LocalPlatform = staticCompositionLocalOf<Platform> { error("No platform implementation provided") }
 
-context (Logger, Project)
+context(logger: Logger, project: Project)
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun PluginSwingAdapter(
     component: (Flow<Message>) -> Flow<State>,
-) = ComposePanel()
-    .apply {
-        exceptionHandler = WindowExceptionHandler { th -> handleFatalException(component, th) }
-        background = null
-        setContent {
-            PluginTheme {
-                val platform = remember { Platform(this@Project, this@Logger) }
-                Plugin(platform, component)
+    parentDisposable: Disposable,
+): ToolWindowPanel {
+    val actionData = ToolWindowActionData()
+    val content = ComposePanel()
+        .apply {
+            exceptionHandler = WindowExceptionHandler { th -> handleFatalException(component, th) }
+            background = null
+            setContent {
+                PluginTheme {
+                    val platform = remember { Platform(project, logger) }
+                    val stateTreeFactory = remember { { StateTree(project) } }
+
+                    CompositionLocalProvider(
+                        LocalStateTreeFactory provides stateTreeFactory,
+                        LocalToolWindowActionData provides actionData,
+                    ) {
+                        Plugin(platform, component)
+                    }
+                }
             }
         }
-    }
+
+    return ToolWindowPanel(content, actionData, parentDisposable)
+}
 
 @Composable
 internal fun Plugin(
@@ -124,6 +146,24 @@ internal fun Plugin(
     state: State,
     handler: MessageHandler,
 ) {
+    val scope = rememberCoroutineScope()
+    val platform = LocalPlatform.current
+    val importSession = { scope.launch { handler(ImportSession(platform.chooseSessionFile())) }; Unit }
+    val exportSession = {
+        scope.launch { platform.chooseExportSessionDirectory(state.debugger.componentIds)?.also(handler::invoke) }
+        Unit
+    }
+    val openSettings = { scope.launch { platform.navigateToSettings() }; Unit }
+    val actionData = LocalToolWindowActionData.current
+
+    SideEffect {
+        actionData?.state = state
+        actionData?.handler = handler
+        actionData?.importSession = importSession
+        actionData?.exportSession = exportSession
+        actionData?.openSettings = openSettings
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -154,20 +194,13 @@ internal fun Plugin(
                 handler = handler
             )
 
-            val scope = rememberCoroutineScope()
-            val platform = LocalPlatform.current
-
             ActionsMenu(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                onImportSession = { scope.launch { handler(ImportSession(platform.chooseSessionFile())) } },
-                onExportSession = {
-                    scope.launch {
-                        platform.chooseExportSessionDirectory(state.debugger.componentIds)?.also(handler::invoke)
-                    }
-                },
+                onImportSession = importSession,
+                onExportSession = exportSession,
                 onServerAction = { handler(if (state.isStarted) StopServer else StartServer) },
-                onSettingsAction = { scope.launch { platform.navigateToSettings() } },
-                state = state
+                onSettingsAction = openSettings,
+                state = state,
             )
         }
     }
@@ -184,6 +217,9 @@ private fun ComponentsView(
     handler: MessageHandler,
 ) {
     val debugger = state.debugger
+    val currentDebugger by rememberUpdatedState(debugger)
+    val platform = LocalPlatform.current
+    val scope = rememberCoroutineScope()
 
     require(debugger.components.isNotEmpty())
     requireNotNull(debugger.selectedComponent)
@@ -199,7 +235,14 @@ private fun ComponentsView(
                             state = tabState,
                         )
                     },
-                    onClose = { handler(RemoveComponent(id)) },
+                    // closing drops the snapshots, so it asks first unless there are none
+                    onClose = {
+                        if (currentDebugger.components[id]?.snapshots.isNullOrEmpty()) {
+                            handler(RemoveComponent(id))
+                        } else {
+                            scope.launch { if (platform.confirmRemoval(id)) handler(RemoveComponent(id)) }
+                        }
+                    },
                     onClick = { handler(SelectComponent(id)) },
                 )
             }
@@ -215,7 +258,8 @@ private fun ComponentsView(
     Component(state, debugger.componentOrThrow(debugger.selectedComponent), handler)
 }
 
-context (Logger) private fun handleFatalException(
+context(logger: Logger)
+private fun handleFatalException(
     component: (Flow<Message>) -> Flow<State>,
     th: Throwable,
 ) {
@@ -227,7 +271,7 @@ context (Logger) private fun handleFatalException(
             ?.let { AttachmentFactory.createAttachment(it) }
 
         if (attachment == null) {
-            error(
+            logger.error(
                 """
                 Fatal error occurred inside Tea Time Travel plugin, no plugin state dump available.
                 Please, fill a bug for this issue - $GithubIssuesLink with attached logs, stack traces, etc.
@@ -235,7 +279,7 @@ context (Logger) private fun handleFatalException(
                 th
             )
         } else {
-            error(
+            logger.error(
                 """
                 Fatal error occurred inside Tea Time Travel plugin.
                 Please, fill a bug for this issue - $GithubIssuesLink with attached logs, stack traces, etc.
@@ -258,5 +302,13 @@ private suspend fun createCrashLogFile(
     timestamp: LocalDateTime = LocalDateTime.now(),
 ) = withContext(Dispatchers.IO) {
     File.createTempFile("tea-time-travel-crash-${DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(timestamp)}", ".json")
-        .also { GsonBuilder().create().toJson(state, it) }
+        .also { file -> file.writeText(state.toCrashReport().toString()) }
+}
+
+// the components' sessions and the settings they ran with
+private fun State.toCrashReport(): JsonObject = buildJsonObject {
+    put("settings", debugger.settings.toString())
+    put("server", server?.address?.toString())
+    put("selectedComponent", debugger.selectedComponent?.value)
+    put("components", JsonArray(debugger.components.values.map(DebuggableComponent::toJsonObject)))
 }
