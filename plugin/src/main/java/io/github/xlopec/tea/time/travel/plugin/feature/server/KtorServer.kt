@@ -57,6 +57,8 @@ import io.ktor.server.websocket.*
 import io.ktor.websocket.*
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -70,6 +72,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.slf4j.event.Level
+import java.net.BindException
 import java.time.LocalDateTime.now
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -83,7 +86,12 @@ class KtorServer(
     private val server = ServerEngine(address, events, calls)
 
     fun start() {
-        server.start()
+        try {
+            server.start()
+        } catch (e: CancellationException) {
+            // CIO reports a failed bind as a cancellation, which callers would take for their own and drop silently
+            throw generateSequence<Throwable>(e) { it.cause }.firstOrNull { it !is CancellationException } ?: e
+        }
     }
 
     override suspend operator fun invoke(
@@ -119,48 +127,62 @@ private fun ServerEngine(
 ): EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration> =
     embeddedServer(
         CIO,
-        host = address.host.value,
-        port = address.port.value
+        serverConfig {
+            parentCoroutineContext = IgnoreBindFailure
+            module { ServerModule(events, calls) }
+        },
     ) {
-
-        install(CallLogging) {
-            // colors make it install jansi, which replaces System.out of the whole IDE
-            disableDefaultColors()
-            level = Level.INFO
-            filter { call -> call.request.path().startsWith("/") }
+        connector {
+            host = address.host.value
+            port = address.port.value
         }
+    }
 
-        install(ConditionalHeaders)
+// start() throws a failed bind, CIO reports it as uncaught as well
+private val IgnoreBindFailure = CoroutineExceptionHandler { _, e -> if (e !is BindException) throw e }
 
-        install(WebSockets) {
-            pingPeriod = 10.seconds
-            timeout = 5.seconds
-        }
+private fun Application.ServerModule(
+    events: MutableSharedFlow<Message>,
+    calls: MutableSharedFlow<RemoteCall>,
+) {
+    install(CallLogging) {
+        // colors make it install jansi, which replaces System.out of the whole IDE
+        disableDefaultColors()
+        level = Level.INFO
+        filter { call -> call.request.path().startsWith("/") }
+    }
 
-        routing {
+    install(ConditionalHeaders)
 
-            webSocket("/") {
+    install(WebSockets) {
+        pingPeriod = 10.seconds
+        timeout = 5.seconds
+    }
 
-                launch {
-                    calls.collect { call -> outgoing.processOutgoingCall(call) }
+    routing {
+
+        webSocket("/") {
+
+            launch {
+                calls.collect { call -> outgoing.processOutgoingCall(call) }
+            }
+
+            for (frame in incoming) {
+                val incompatible = (frame as? Frame.Text)?.readText()?.let(::incompatibleClientOrNull)
+
+                if (incompatible != null) {
+                    events.emit(OperationException(incompatible))
+                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Incompatible protocol version"))
+                    break
                 }
 
-                for (frame in incoming) {
-                    val incompatible = (frame as? Frame.Text)?.readText()?.let(::incompatibleClientOrNull)
-
-                    if (incompatible != null) {
-                        events.emit(OperationException(incompatible))
-                        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Incompatible protocol version"))
-                        break
-                    }
-
-                    if (frame is Frame.Text) {
-                        processIncomingFrame(frame, events)
-                    }
+                if (frame is Frame.Text) {
+                    processIncomingFrame(frame, events)
                 }
             }
         }
     }
+}
 
 private suspend fun SendChannel<Frame>.processOutgoingCall(
     remoteCall: RemoteCall,
