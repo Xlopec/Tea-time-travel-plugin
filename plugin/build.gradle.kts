@@ -24,13 +24,10 @@
 
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.compose.compiler)
-    // for the types of the end-to-end app
-    alias(libs.plugins.kotlin.serialization)
     id("org.jetbrains.intellij.platform")
 }
 
@@ -76,24 +73,6 @@ sourceSets {
             setSrcDirs(listOf("src/test/integration/kotlin", "src/test/unit/kotlin"))
         }
     }
-
-    // debuggable app for e2e tests, it runs in its own JVM because the IDE pins coroutines and ktor
-    // versions the tea-time-travel client isn't binary compatible with
-    create("e2eApp")
-}
-
-// the app inlines public inline functions of tea-time-travel, and changes of their bodies don't make it recompile
-tasks.named<KotlinCompile>("compileE2eAppKotlin") {
-    incremental = false
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
-}
-
-tasks.test {
-    val e2eAppClasspath = sourceSets["e2eApp"].runtimeClasspath
-
-    inputs.files(e2eAppClasspath)
-    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-De2e.app.classpath=${e2eAppClasspath.asPath}") }
 }
 
 tasks.register<Copy>("copyArtifacts") {
@@ -155,13 +134,6 @@ dependencies {
     implementation(libs.arrow.core)
     implementation(libs.collections.immutable)
     implementation(libs.bundles.ktor.server)
-
-    "e2eAppImplementation"(libs.tea.core)
-    "e2eAppImplementation"(libs.tea.time.travel)
-    "e2eAppImplementation"(libs.ktor.http)
-    "e2eAppImplementation"(libs.coroutines.core)
-    // the compose compiler plugin applies to every compilation and refuses to run without the runtime
-    "e2eAppCompileOnly"(libs.compose.runtime)
 
     // the IDE provides it at runtime
     testCompileOnly(libs.serialization.json)
