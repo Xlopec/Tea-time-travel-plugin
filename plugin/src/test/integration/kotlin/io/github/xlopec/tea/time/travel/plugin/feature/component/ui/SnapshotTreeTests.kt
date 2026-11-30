@@ -19,7 +19,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.rightClick
 import com.intellij.openapi.util.SystemInfo
 import io.github.xlopec.tea.time.travel.plugin.data.RandomSnapshotId
 import io.github.xlopec.tea.time.travel.plugin.data.StartedTestServerStub
@@ -36,6 +38,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.DebuggableComponent
 import io.github.xlopec.tea.time.travel.plugin.model.Debugger
 import io.github.xlopec.tea.time.travel.plugin.model.FilteredSnapshot
 import io.github.xlopec.tea.time.travel.plugin.model.OriginalSnapshot
+import io.github.xlopec.tea.time.travel.plugin.model.Ref
 import io.github.xlopec.tea.time.travel.plugin.model.SnapshotMeta
 import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
@@ -451,6 +454,65 @@ class SnapshotTreeTests {
         onNodeWithTag(Tag(NewSnapshot.meta)).assertIsNotDisplayed()
     }
 
+    @Test
+    fun `when user selects values nested in a snapshot's state then Copy and Jump to Source act on them`() = rule {
+        setComponent()
+        select(Meta2)
+
+        // expand the snapshot, go to its state, expand it and go to its first property
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        assertEquals("Max", actionData.copyText)
+
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        assertEquals(TestUserValue.property("contacts").type, actionData.sourceType)
+    }
+
+    @Test
+    fun `when user presses Down and Up while searching then the selection goes round the matches`() = rule {
+        setComponent()
+        select(Meta1)
+        press(Key.M)
+
+        press(Key.DirectionDown)
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+
+        press(Key.DirectionDown)
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+
+        press(Key.DirectionUp)
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+    }
+
+    @Test
+    fun `when user right clicks one of several selected snapshots then the popup acts on all of them`() = rule {
+        setComponent()
+        select(Meta1)
+        withKeyDown(PlatformModifier) { click(Meta2) }
+
+        onNodeWithTag(Tag(Meta1)).performMouseInput { rightClick() }
+
+        onNodeWithTag(Tag(Meta1)).assertIsSelected()
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+        assertEquals(listOf("Delete all", "Delete"), platform.popups.last().map(PopupItem::text))
+    }
+
+    @Test
+    fun `when user right clicks a snapshot outside the selection then only that snapshot is selected`() = rule {
+        setComponent()
+        select(Meta1)
+
+        onNodeWithTag(Tag(Meta2)).performMouseInput { rightClick() }
+
+        onNodeWithTag(Tag(Meta1)).assertIsNotSelected()
+        onNodeWithTag(Tag(Meta2)).assertIsSelected()
+        assertEquals("Preview in app", platform.popups.last()[2].text)
+    }
+
     private inline fun ComposeContentTestRule.withKeyDown(
         key: Key,
         block: () -> Unit,
@@ -513,6 +575,10 @@ private val ManySnapshots = (1..100).map { index ->
 }.toPersistentList()
 private val NewSnapshot = FilteredSnapshot(SnapshotMeta(RandomSnapshotId(), TestTimestamp2), StringWrapper("new message"))
 private val MessageTag1 = Tag(StringWrapper("message 1"))
+
+private fun Ref.property(
+    name: String,
+) = properties.single { property -> property.name == name }.v as Ref
 
 private fun State.withFilteredSnapshots(
     snapshots: PersistentList<FilteredSnapshot>,
