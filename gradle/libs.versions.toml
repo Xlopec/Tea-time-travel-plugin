@@ -1,8 +1,8 @@
 [versions]
 kotlin = "2.4.20"
 tea = "1.0.0-alpha14"
-# newer versions are compiled against coroutines 1.10.2+ and crash on the coroutines bundled with IDE 2025.3 (1.10.1)
-ktor = "3.1.2"
+# the version IDE 2025.3 bundles parts of, newer ones are compiled against coroutines 1.10.2+ and crash on the IDE's 1.10.1
+ktor = "3.1.3"
 detekt = "2.0.0-alpha.6"
 # Compose and Jewel are provided by the IDE at runtime; test versions must match the IDE the plugin is built against
 compose = "1.10.0"
