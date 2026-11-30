@@ -31,9 +31,9 @@ import io.github.xlopec.tea.time.travel.plugin.model.State
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
 import io.github.xlopec.tea.time.travel.plugin.model.isStarted
+import io.github.xlopec.tea.time.travel.plugin.util.freePort
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import java.math.BigDecimal
-import java.net.ServerSocket
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -60,7 +60,7 @@ import org.junit.Test
 // Runs the real plugin, its server included, against an app the test plays over a websocket, see ScriptedApp
 internal class TimeTravelE2ETest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = freePort()
     private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val serverEvents = MutableSharedFlow<Message>()
     private val pluginInput = MutableSharedFlow<Message>()

@@ -22,6 +22,7 @@ import io.github.xlopec.tea.time.travel.plugin.model.SnapshotId
 import io.github.xlopec.tea.time.travel.plugin.model.StringWrapper
 import io.github.xlopec.tea.time.travel.plugin.model.Type
 import io.github.xlopec.tea.time.travel.plugin.model.Value
+import io.github.xlopec.tea.time.travel.plugin.util.freePort
 import io.github.xlopec.tea.time.travel.protocol.ComponentId
 import io.github.xlopec.tea.time.travel.protocol.ReplayMessage
 import io.github.xlopec.tea.time.travel.protocol.SnapshotId as ProtocolSnapshotId
@@ -43,7 +44,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Test
-import java.net.ServerSocket
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -194,7 +194,7 @@ private fun number(
 private fun exchange(
     block: suspend DefaultClientWebSocketSession.(server: KtorServer, events: MutableSharedFlow<Message>) -> Unit,
 ) = runBlocking {
-    val port = ServerSocket(0).use { it.localPort }
+    val port = freePort()
     val events = MutableSharedFlow<Message>(replay = 1)
     val calls = MutableSharedFlow<RemoteCall>()
     val server = KtorServer(ServerAddress(Host.newOrNull("localhost")!!, Port(port)), events, calls)
